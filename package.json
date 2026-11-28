@@ -1,0 +1,26 @@
+{
+  "name": "user-profile-card-generator",
+  "version": "1.0.0",
+  "description": "Form-based Node.js web application for server-side form processing, string manipulation, dynamic HTML profile card & avatar rendering, and SQLite persistence.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "sqlite",
+    "profile-card",
+    "ssr",
+    "html-generator"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
