@@ -2,7 +2,7 @@
 
 **Profile Studio** — A server-driven Node.js, Express, and SQLite web application for creating, customizing, persisting, and exporting dynamic HTML profile cards and deterministic SVG avatars.
 
-> 🔗 **Live Demo:** [Add Render Live URL Here]
+> 🔗 **Live Demo:** https://profile-card-generator-55pk.onrender.com/
 
 ---
 
