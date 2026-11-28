@@ -1,5 +1,9 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { DatabaseSync } = require('node:sqlite');
 const {
   normalizeName,
   processBio,
@@ -7,12 +11,16 @@ const {
   parseSocialLinks,
   processProfileInput,
   resolveTheme,
+  resolveAvatarStyle,
+  resolveAccentPalette,
+  resolveCardPreset,
+  generateAvatarSvg,
   escapeHtml
 } = require('../src/profileProcessor');
 const { createDatabase } = require('../src/db');
 const { createApp } = require('../src/app');
 
-describe('String manipulation and input processing', () => {
+describe('String manipulation and Avatar Studio SVG generation', () => {
   it('normalizes names, extracts initials, and builds slug handles', () => {
     const info = normalizeName('   ada   lovelace  ');
     assert.deepEqual(info, {
@@ -55,13 +63,35 @@ describe('String manipulation and input processing', () => {
     assert.equal(escapeHtml('<script>alert("x")</script>'), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
   });
 
-  it('resolves curated editorial themes and generates solid studio SVG avatar', () => {
+  it('generates deterministic bespoke SVGs for all 4 avatar styles and 6 accent palettes', () => {
     assert.equal(resolveTheme('unknown'), 'carbon');
-    assert.equal(resolveTheme('terracotta'), 'terracotta');
-    assert.equal(resolveTheme('forest'), 'forest');
-    assert.equal(resolveTheme('slate'), 'slate');
-    assert.equal(resolveTheme('violet'), 'carbon');
+    assert.equal(resolveAvatarStyle('pixel'), 'pixel');
+    assert.equal(resolveCardPreset('terminal'), 'terminal');
+    assert.equal(resolveAccentPalette('#15803D').key, 'forest');
+    assert.equal(resolveAccentPalette('crimson').hex, '#B91C1C');
 
+    for (const style of ['monogram', 'geometric', 'pixel', 'character']) {
+      const svg1 = generateAvatarSvg({
+        initials: 'LT',
+        handle: '@linus-torvalds',
+        avatarStyle: style,
+        accentColor: '#D97706'
+      });
+      const svg2 = generateAvatarSvg({
+        initials: 'LT',
+        handle: '@linus-torvalds',
+        avatarStyle: style,
+        accentColor: '#D97706'
+      });
+
+      assert.equal(svg1, svg2);
+      assert.ok(svg1.includes('<svg'));
+      assert.ok(!svg1.includes('#8b5cf6'));
+      assert.ok(!svg1.includes('#06b6d4'));
+    }
+  });
+
+  it('validates required fields and processes avatar style, accent, preset, and status', () => {
     const invalid = processProfileInput({ name: '   ', bio: '' });
     assert.equal(invalid.valid, false);
     assert.equal(invalid.errors.length, 2);
@@ -70,18 +100,21 @@ describe('String manipulation and input processing', () => {
       name: 'linus torvalds',
       bio: 'Creator of Linux and Git.',
       skills: 'c, git, linux',
-      theme: 'forest'
+      avatarStyle: 'geometric',
+      accentColor: '#15803D',
+      cardPreset: 'terminal',
+      status: 'Building'
     });
     assert.equal(valid.valid, true);
-    assert.equal(valid.data.theme, 'forest');
-    assert.equal(valid.data.initials, 'LT');
+    assert.equal(valid.data.avatarStyle, 'geometric');
+    assert.equal(valid.data.accentColor, '#15803D');
+    assert.equal(valid.data.cardPreset, 'terminal');
+    assert.equal(valid.data.status, 'Building');
     assert.ok(valid.data.avatarSvg.includes('<svg'));
-    assert.ok(valid.data.avatarSvg.includes('>LT</text>'));
-    assert.ok(!valid.data.avatarSvg.includes('#8b5cf6'));
   });
 });
 
-describe('SQLite persistence and Express routes', () => {
+describe('SQLite persistence, auto-migration, and Express routes', () => {
   let db;
   let appBundle;
   let server;
@@ -105,20 +138,60 @@ describe('SQLite persistence and Express routes', () => {
     appBundle.db.close();
   });
 
-  it('stores, retrieves, lists, and deletes profiles in SQLite', () => {
+  it('auto-migrates legacy profiles table missing new studio columns', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'profile-studio-migrate-'));
+    const legacyPath = path.join(tmpDir, 'legacy.db');
+    const raw = new DatabaseSync(legacyPath);
+    raw.exec(`
+      CREATE TABLE profiles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT '',
+        handle TEXT NOT NULL,
+        initials TEXT NOT NULL,
+        bio TEXT NOT NULL,
+        bio_word_count INTEGER NOT NULL DEFAULT 0,
+        skills_json TEXT NOT NULL DEFAULT '[]',
+        social_links_json TEXT NOT NULL DEFAULT '[]',
+        avatar_url TEXT,
+        theme TEXT NOT NULL DEFAULT 'carbon',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO profiles (name, role, handle, initials, bio, bio_word_count)
+      VALUES ('Legacy User', 'Builder', '@legacy-user', 'LU', 'Existing bio row.', 3);
+    `);
+    raw.close();
+
+    const migratedDb = createDatabase(legacyPath);
+    const rows = migratedDb.listProfiles();
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].avatarStyle, 'monogram');
+    assert.equal(rows[0].accentColor, '#D97706');
+    assert.equal(rows[0].cardPreset, 'editorial');
+    assert.equal(rows[0].status, '');
+    migratedDb.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('stores, retrieves, lists, and deletes profiles with new studio columns', () => {
     const processed = processProfileInput({
       name: 'margaret hamilton',
       role: 'systems engineer',
       bio: 'Apollo flight software pioneer.',
       skills: 'c, systems, testing',
-      github: 'mhamilton'
+      github: 'mhamilton',
+      avatarStyle: 'character',
+      accentColor: '#B91C1C',
+      cardPreset: 'compact',
+      status: 'Open to Work'
     });
 
     const created = db.createProfile(processed.data);
     assert.equal(created.id, 1);
-    assert.equal(created.name, 'Margaret Hamilton');
-    assert.equal(created.theme, 'carbon');
-    assert.deepEqual(created.skills, ['C', 'Systems', 'Testing']);
+    assert.equal(created.avatarStyle, 'character');
+    assert.equal(created.accentColor, '#B91C1C');
+    assert.equal(created.cardPreset, 'compact');
+    assert.equal(created.status, 'Open to Work');
 
     const fetched = db.getProfileById(1);
     assert.equal(fetched.handle, '@margaret-hamilton');
@@ -128,18 +201,20 @@ describe('SQLite persistence and Express routes', () => {
     assert.equal(db.listProfiles().length, 0);
   });
 
-  it('serves the redesigned studio form page at GET /', async () => {
+  it('serves studio page with Avatar Customizer, presets, download buttons, and gallery search', async () => {
     const res = await fetch(`${baseUrl}/`);
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.ok(html.includes('PROFILE STUDIO &bull; DYNAMIC CARD BUILDER'));
-    assert.ok(html.includes('Space+Grotesk'));
-    assert.ok(html.includes('JetBrains+Mono'));
-    assert.ok(html.includes('uiModeToggle'));
-    assert.ok(html.includes('action="/generate"'));
+    assert.ok(html.includes('Avatar Customizer'));
+    assert.ok(html.includes('downloadPngBtn'));
+    assert.ok(html.includes('downloadSvgBtn'));
+    assert.ok(html.includes('gallerySearchInput'));
+    assert.ok(html.includes('Terminal Dev'));
+    assert.ok(html.includes('Compact Badge'));
   });
 
-  it('previews dynamic HTML card without saving to DB at POST /api/preview', async () => {
+  it('previews dynamic HTML card with preset and status at POST /api/preview', async () => {
     const res = await fetch(`${baseUrl}/api/preview`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -147,26 +222,32 @@ describe('SQLite persistence and Express routes', () => {
         name: 'alan turing',
         bio: 'Mathematician and computer scientist.',
         skills: 'logic, cryptography',
-        theme: 'terracotta'
+        avatarStyle: 'pixel',
+        accentColor: '#C2410C',
+        cardPreset: 'terminal',
+        status: 'Available for Hire'
       })
     });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.success, true);
     assert.ok(data.cardHtml.includes('Alan Turing'));
-    assert.ok(data.cardHtml.includes('data-theme="terracotta"'));
-    assert.ok(data.cardHtml.includes('LIVE PREVIEW'));
+    assert.ok(data.cardHtml.includes('data-preset="terminal"'));
+    assert.ok(data.cardHtml.includes('Available for Hire'));
     assert.equal(appBundle.db.listProfiles().length, 0);
   });
 
-  it('processes URL-encoded form POST /generate, stores in SQLite, and returns dynamic HTML', async () => {
+  it('processes URL-encoded form POST /generate, lists via GET /profiles, and deletes via DELETE /profiles/:id', async () => {
     const body = new URLSearchParams({
       name: 'katherine johnson',
       role: 'orbital mathematician',
       bio: 'Calculated trajectories for Mercury and Apollo missions.',
       skills: 'math, orbital mechanics, python',
       github: 'kjohnson',
-      theme: 'slate'
+      avatarStyle: 'geometric',
+      accentColor: '#334155',
+      cardPreset: 'compact',
+      status: 'Building'
     });
 
     const res = await fetch(`${baseUrl}/generate`, {
@@ -177,16 +258,28 @@ describe('SQLite persistence and Express routes', () => {
     assert.equal(res.status, 201);
     const html = await res.text();
     assert.ok(html.includes('Katherine Johnson'));
-    assert.ok(html.includes('@katherine-johnson'));
-    assert.ok(html.includes('CARD #1'));
+    assert.ok(html.includes('data-preset="compact"'));
+    assert.ok(html.includes('Building'));
+
+    const listRes = await fetch(`${baseUrl}/profiles`);
+    assert.equal(listRes.status, 200);
+    const listData = await listRes.json();
+    assert.equal(listData.success, true);
+    assert.equal(listData.profiles.length, 1);
+    assert.equal(listData.profiles[0].avatarStyle, 'geometric');
 
     const detailRes = await fetch(`${baseUrl}/profiles/1`);
     assert.equal(detailRes.status, 200);
     const detailHtml = await detailRes.text();
     assert.ok(detailHtml.includes('Katherine Johnson'));
+
+    const delRes = await fetch(`${baseUrl}/profiles/1`, { method: 'DELETE' });
+    assert.equal(delRes.status, 200);
+    const afterList = await (await fetch(`${baseUrl}/profiles`)).json();
+    assert.equal(afterList.profiles.length, 0);
   });
 
-  it('creates and deletes profiles via JSON API', async () => {
+  it('prevents XSS via JSON API and rejects unknown delete ids', async () => {
     const createRes = await fetch(`${baseUrl}/api/profiles`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -203,7 +296,7 @@ describe('SQLite persistence and Express routes', () => {
     assert.ok(!created.cardHtml.includes('<script>'));
     assert.ok(created.cardHtml.includes('https://w3.org/'));
 
-    const delRes = await fetch(`${baseUrl}/api/profiles/${created.profile.id}`, {
+    const delRes = await fetch(`${baseUrl}/profiles/${created.profile.id}`, {
       method: 'DELETE'
     });
     assert.equal(delRes.status, 200);

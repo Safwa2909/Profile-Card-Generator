@@ -1,7 +1,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { generateAvatarSvg } = require('./profileProcessor');
+const {
+  generateAvatarSvg,
+  resolveAvatarStyle,
+  resolveAccentPalette,
+  resolveCardPreset,
+  resolveStatus
+} = require('./profileProcessor');
 
 function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db')) {
   if (dbPath !== ':memory:') {
@@ -23,15 +29,38 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       social_links_json TEXT NOT NULL DEFAULT '[]',
       avatar_url TEXT,
       theme TEXT NOT NULL DEFAULT 'carbon',
+      avatar_style TEXT NOT NULL DEFAULT 'monogram',
+      accent_color TEXT NOT NULL DEFAULT '#D97706',
+      card_preset TEXT NOT NULL DEFAULT 'editorial',
+      status TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
 
+  // Auto-migrate existing databases safely when new columns are missing
+  const existingColumns = new Set(
+    db.prepare(`PRAGMA table_info(profiles)`).all().map((col) => col.name)
+  );
+
+  const migrations = [
+    ['avatar_style', "ALTER TABLE profiles ADD COLUMN avatar_style TEXT NOT NULL DEFAULT 'monogram'"],
+    ['accent_color', "ALTER TABLE profiles ADD COLUMN accent_color TEXT NOT NULL DEFAULT '#D97706'"],
+    ['card_preset', "ALTER TABLE profiles ADD COLUMN card_preset TEXT NOT NULL DEFAULT 'editorial'"],
+    ['status', "ALTER TABLE profiles ADD COLUMN status TEXT NOT NULL DEFAULT ''"]
+  ];
+
+  for (const [colName, sql] of migrations) {
+    if (!existingColumns.has(colName)) {
+      db.exec(sql);
+    }
+  }
+
   const insertStmt = db.prepare(`
     INSERT INTO profiles (
       name, role, handle, initials, bio, bio_word_count,
-      skills_json, social_links_json, avatar_url, theme
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      skills_json, social_links_json, avatar_url, theme,
+      avatar_style, accent_color, card_preset, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const selectByIdStmt = db.prepare(`SELECT * FROM profiles WHERE id = ?`);
@@ -54,6 +83,12 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       socialLinks = [];
     }
 
+    const theme = row.theme || 'carbon';
+    const avatarStyle = resolveAvatarStyle(row.avatar_style);
+    const palette = resolveAccentPalette(row.accent_color, theme);
+    const cardPreset = resolveCardPreset(row.card_preset);
+    const status = resolveStatus(row.status);
+
     return {
       id: row.id,
       name: row.name,
@@ -65,14 +100,25 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       skills,
       socialLinks,
       avatarUrl: row.avatar_url || null,
-      theme: row.theme || 'carbon',
+      theme,
+      avatarStyle,
+      accentColor: palette.hex,
+      cardPreset,
+      status,
       createdAt: row.created_at,
-      avatarSvg: generateAvatarSvg({ initials: row.initials, theme: row.theme })
+      avatarSvg: generateAvatarSvg({
+        initials: row.initials,
+        handle: row.handle,
+        theme,
+        avatarStyle,
+        accentColor: palette.hex
+      })
     };
   }
 
   return {
     createProfile(profileData) {
+      const palette = resolveAccentPalette(profileData.accentColor, profileData.theme);
       const result = insertStmt.run(
         profileData.name,
         profileData.role || '',
@@ -83,7 +129,11 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
         JSON.stringify(profileData.skills || []),
         JSON.stringify(profileData.socialLinks || []),
         profileData.avatarUrl || null,
-        profileData.theme || 'carbon'
+        profileData.theme || 'carbon',
+        resolveAvatarStyle(profileData.avatarStyle),
+        palette.hex,
+        resolveCardPreset(profileData.cardPreset),
+        resolveStatus(profileData.status)
       );
 
       return this.getProfileById(Number(result.lastInsertRowid));

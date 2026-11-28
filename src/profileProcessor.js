@@ -14,7 +14,7 @@ const THEMES = {
   terracotta: {
     label: 'Terracotta',
     bannerBg: '#7C2D12',
-    bannerAccent: '#EA580C',
+    bannerAccent: '#C2410C',
     avatarBg: '#9A3412',
     avatarRing: '#FDBA74',
     avatarText: '#FFF7ED',
@@ -26,7 +26,7 @@ const THEMES = {
   forest: {
     label: 'Forest',
     bannerBg: '#143326',
-    bannerAccent: '#2D6A4F',
+    bannerAccent: '#15803D',
     avatarBg: '#1B4332',
     avatarRing: '#74C69D',
     avatarText: '#ECFDF5',
@@ -37,17 +37,83 @@ const THEMES = {
   },
   slate: {
     label: 'Slate',
-    bannerBg: '#27272A',
-    bannerAccent: '#71717A',
-    avatarBg: '#1F1F23',
-    avatarRing: '#A1A1AA',
-    avatarText: '#F4F4F5',
-    accentColor: '#D4D4D8',
-    accentTextLight: '#3F3F46',
+    bannerBg: '#1E293B',
+    bannerAccent: '#334155',
+    avatarBg: '#1F242D',
+    avatarRing: '#94A3B8',
+    avatarText: '#F1F5F9',
+    accentColor: '#CBD5E1',
+    accentTextLight: '#334155',
     softBg: '#1F1F23',
     softBorder: '#34343A'
   }
 };
+
+const AVATAR_STYLES = {
+  monogram: { label: 'Monogram' },
+  geometric: { label: 'Geometric' },
+  pixel: { label: 'Pixel Grid' },
+  character: { label: 'Character' }
+};
+
+const ACCENT_PALETTES = {
+  amber: {
+    key: 'amber',
+    label: 'Amber',
+    hex: '#D97706',
+    bright: '#F59E0B',
+    bannerBg: '#19191C',
+    lightText: '#B45309'
+  },
+  terracotta: {
+    key: 'terracotta',
+    label: 'Terracotta',
+    hex: '#C2410C',
+    bright: '#EA580C',
+    bannerBg: '#29150E',
+    lightText: '#C2410C'
+  },
+  forest: {
+    key: 'forest',
+    label: 'Forest',
+    hex: '#15803D',
+    bright: '#22C55E',
+    bannerBg: '#12241A',
+    lightText: '#15803D'
+  },
+  slate: {
+    key: 'slate',
+    label: 'Slate',
+    hex: '#334155',
+    bright: '#94A3B8',
+    bannerBg: '#1A2029',
+    lightText: '#334155'
+  },
+  crimson: {
+    key: 'crimson',
+    label: 'Crimson',
+    hex: '#B91C1C',
+    bright: '#EF4444',
+    bannerBg: '#281314',
+    lightText: '#B91C1C'
+  },
+  obsidian: {
+    key: 'obsidian',
+    label: 'Obsidian',
+    hex: '#18181B',
+    bright: '#A1A1AA',
+    bannerBg: '#161618',
+    lightText: '#18181B'
+  }
+};
+
+const CARD_PRESETS = {
+  editorial: { label: 'Editorial Studio' },
+  terminal: { label: 'Terminal Dev' },
+  compact: { label: 'Compact Badge' }
+};
+
+const STATUS_OPTIONS = ['', 'Open to Work', 'Building', 'Available for Hire'];
 
 const LEGACY_THEME_MAP = {
   violet: 'carbon',
@@ -398,24 +464,177 @@ function resolveTheme(rawTheme) {
   return 'carbon';
 }
 
-function generateAvatarSvg({ initials = 'UP', theme = 'carbon' }) {
-  const themeKey = resolveTheme(theme);
-  const palette = THEMES[themeKey];
+function resolveAvatarStyle(rawStyle) {
+  const key = String(rawStyle ?? '').trim().toLowerCase();
+  return AVATAR_STYLES[key] ? key : 'monogram';
+}
+
+function resolveAccentPalette(rawAccent, fallbackTheme = 'carbon') {
+  const normalized = String(rawAccent ?? '').trim().toLowerCase();
+  if (ACCENT_PALETTES[normalized]) {
+    return ACCENT_PALETTES[normalized];
+  }
+
+  for (const palette of Object.values(ACCENT_PALETTES)) {
+    if (palette.hex.toLowerCase() === normalized) {
+      return palette;
+    }
+  }
+
+  const themeKey = resolveTheme(fallbackTheme);
+  if (themeKey === 'terracotta') return ACCENT_PALETTES.terracotta;
+  if (themeKey === 'forest') return ACCENT_PALETTES.forest;
+  if (themeKey === 'slate') return ACCENT_PALETTES.slate;
+  return ACCENT_PALETTES.amber;
+}
+
+function resolveCardPreset(rawPreset) {
+  const key = String(rawPreset ?? '').trim().toLowerCase();
+  return CARD_PRESETS[key] ? key : 'editorial';
+}
+
+function resolveStatus(rawStatus) {
+  const trimmed = normalizeWhitespace(rawStatus);
+  if (!trimmed || trimmed.toLowerCase() === 'none') return '';
+  const match = STATUS_OPTIONS.find((opt) => opt.toLowerCase() === trimmed.toLowerCase());
+  return match || trimmed.slice(0, 32);
+}
+
+function hashString(str) {
+  let hash = 2166136261;
+  const input = String(str || 'profile-studio');
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function generateAvatarSvg({
+  initials = 'UP',
+  handle = '@user',
+  theme = 'carbon',
+  avatarStyle = 'monogram',
+  accentColor = ''
+} = {}) {
+  const styleKey = resolveAvatarStyle(avatarStyle);
+  const palette = resolveAccentPalette(accentColor, theme);
   const safeInitials = escapeHtml(String(initials).slice(0, 2).toUpperCase() || 'UP');
-  const patternId = `studioGrid-${themeKey}`;
+  const seed = hashString(`${handle}|${safeInitials}`);
+  const clipId = `avatarClip-${styleKey}-${palette.key}-${seed % 10000}`;
+
+  const accent = palette.hex;
+  const bright = palette.bright;
+  const bg = '#141416';
+  const surface = '#1F1F23';
+  const stone = '#323236';
+  const bone = '#F5F5F4';
+
+  let artwork = '';
+
+  if (styleKey === 'geometric') {
+    const rot = (seed % 4) * 90;
+    const altOffset = (seed >> 3) % 2 === 0 ? 18 : -18;
+    artwork = `
+      <rect width="160" height="160" fill="${bg}"/>
+      <g transform="rotate(${rot} 80 80)">
+        <rect x="0" y="0" width="80" height="80" fill="${surface}"/>
+        <rect x="80" y="80" width="80" height="80" fill="${stone}"/>
+        <path d="M 80 0 A 80 80 0 0 1 160 80 L 80 80 Z" fill="${accent}"/>
+        <circle cx="${80 + altOffset}" cy="80" r="34" fill="${bright}" fill-opacity="0.92"/>
+        <circle cx="48" cy="112" r="24" fill="${bone}"/>
+        <polygon points="18,22 66,22 42,64" fill="${accent}" fill-opacity="0.85"/>
+      </g>
+      <circle cx="80" cy="80" r="24" fill="${bg}" stroke="${bright}" stroke-width="2"/>
+      <text x="80" y="87" text-anchor="middle" fill="${bone}" font-family="'Space Grotesk', Inter, sans-serif" font-size="18" font-weight="700" letter-spacing="1">${safeInitials}</text>
+    `;
+  } else if (styleKey === 'pixel') {
+    const cellSize = 20;
+    const offset = 30;
+    const cells = [];
+    for (let row = 0; row < 5; row += 1) {
+      for (let col = 0; col < 3; col += 1) {
+        const bitIndex = row * 3 + col;
+        const on = ((seed >> bitIndex) & 1) === 1;
+        if (!on) continue;
+        const color = (row + col + (seed % 3)) % 3 === 0 ? bone : (row % 2 === 0 ? bright : accent);
+        const xLeft = offset + col * cellSize;
+        const xRight = offset + (4 - col) * cellSize;
+        const y = offset + row * cellSize;
+        cells.push(`<rect x="${xLeft}" y="${y}" width="${cellSize - 2}" height="${cellSize - 2}" rx="3" fill="${color}"/>`);
+        if (col !== 2) {
+          cells.push(`<rect x="${xRight}" y="${y}" width="${cellSize - 2}" height="${cellSize - 2}" rx="3" fill="${color}"/>`);
+        }
+      }
+    }
+    if (cells.length === 0) {
+      cells.push(`<rect x="70" y="70" width="20" height="20" rx="3" fill="${bright}"/>`);
+    }
+    artwork = `
+      <rect width="160" height="160" fill="${bg}"/>
+      <rect x="22" y="22" width="116" height="116" rx="14" fill="${surface}" stroke="${stone}" stroke-width="1.5"/>
+      ${cells.join('\n      ')}
+    `;
+  } else if (styleKey === 'character') {
+    const visorStyle = seed % 3;
+    const antenna = (seed >> 2) % 2 === 0;
+    const eyeFill = bone;
+    const faceTop = visorStyle === 0
+      ? `<rect x="48" y="54" width="64" height="24" rx="10" fill="${bg}" stroke="${bright}" stroke-width="2"/>
+         <circle cx="67" cy="66" r="4.5" fill="${eyeFill}"/>
+         <circle cx="93" cy="66" r="4.5" fill="${eyeFill}"/>`
+      : visorStyle === 1
+        ? `<rect x="50" y="56" width="60" height="20" rx="6" fill="${bg}" stroke="${accent}" stroke-width="2"/>
+           <rect x="61" y="63" width="14" height="6" rx="3" fill="${bright}"/>
+           <rect x="85" y="63" width="14" height="6" rx="3" fill="${bright}"/>`
+        : `<circle cx="66" cy="66" r="7" fill="${bg}" stroke="${bright}" stroke-width="2"/>
+           <circle cx="94" cy="66" r="7" fill="${bg}" stroke="${bright}" stroke-width="2"/>
+           <circle cx="66" cy="66" r="2.5" fill="${bone}"/>
+           <circle cx="94" cy="66" r="2.5" fill="${bone}"/>`;
+    const crest = antenna
+      ? `<line x1="80" y1="22" x2="80" y2="38" stroke="${bright}" stroke-width="3" stroke-linecap="round"/>
+         <circle cx="80" cy="20" r="5" fill="${bright}"/>`
+      : `<rect x="66" y="30" width="28" height="8" rx="4" fill="${bright}"/>`;
+
+    artwork = `
+      <rect width="160" height="160" fill="${bg}"/>
+      <circle cx="80" cy="80" r="68" fill="${surface}"/>
+      ${crest}
+      <path d="M 32 154 C 36 114, 124 114, 128 154 Z" fill="${accent}"/>
+      <rect x="42" y="38" width="76" height="62" rx="22" fill="${stone}" stroke="${bright}" stroke-width="2"/>
+      ${faceTop}
+      <path d="M 68 86 Q 80 93 92 86" fill="none" stroke="${bone}" stroke-width="2.5" stroke-linecap="round"/>
+      <text x="80" y="141" text-anchor="middle" fill="${bone}" font-family="'JetBrains Mono', monospace" font-size="13" font-weight="700">${safeInitials}</text>
+    `;
+  } else {
+    const gridId = `monoGrid-${palette.key}-${seed % 1000}`;
+    artwork = `
+      <defs>
+        <pattern id="${gridId}" width="16" height="16" patternUnits="userSpaceOnUse">
+          <path d="M 16 0 L 0 0 0 16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="160" height="160" fill="${bg}"/>
+      <rect width="160" height="160" fill="url(#${gridId})"/>
+      <circle cx="80" cy="80" r="62" fill="${surface}" stroke="${accent}" stroke-width="2.5"/>
+      <circle cx="80" cy="80" r="54" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+      <line x1="80" y1="12" x2="80" y2="24" stroke="${bright}" stroke-width="2"/>
+      <line x1="80" y1="136" x2="80" y2="148" stroke="${bright}" stroke-width="2"/>
+      <text x="80" y="95" text-anchor="middle" fill="${palette.key === 'obsidian' ? bone : bright}" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-size="48" font-weight="700" letter-spacing="2">${safeInitials}</text>
+    `;
+  }
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Avatar ${safeInitials}">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Avatar ${safeInitials} (${escapeHtml(styleKey)})">`,
     `  <defs>`,
-    `    <pattern id="${patternId}" width="16" height="16" patternUnits="userSpaceOnUse">`,
-    `      <path d="M 16 0 L 0 0 0 16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>`,
-    `    </pattern>`,
+    `    <clipPath id="${clipId}">`,
+    `      <circle cx="80" cy="80" r="78"/>`,
+    `    </clipPath>`,
     `  </defs>`,
-    `  <rect width="160" height="160" rx="80" fill="${palette.avatarBg}"/>`,
-    `  <rect width="160" height="160" rx="80" fill="url(#${patternId})"/>`,
-    `  <circle cx="80" cy="80" r="71" fill="none" stroke="${palette.avatarRing}" stroke-width="2" stroke-opacity="0.85"/>`,
-    `  <circle cx="80" cy="80" r="64" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>`,
-    `  <text x="80" y="95" text-anchor="middle" fill="${palette.avatarText}" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-size="50" font-weight="700" letter-spacing="2">${safeInitials}</text>`,
+    `  <g clip-path="url(#${clipId})">`,
+    `    ${artwork.trim()}`,
+    `  </g>`,
+    `  <circle cx="80" cy="80" r="78" fill="none" stroke="${accent}" stroke-width="3" stroke-opacity="0.9"/>`,
     `</svg>`
   ].join('\n');
 }
@@ -443,6 +662,10 @@ function processProfileInput(body = {}) {
   }
 
   const theme = resolveTheme(body.theme);
+  const avatarStyle = resolveAvatarStyle(body.avatarStyle || body.avatar_style);
+  const accentPalette = resolveAccentPalette(body.accentColor || body.accent_color, theme);
+  const cardPreset = resolveCardPreset(body.cardPreset || body.card_preset);
+  const status = resolveStatus(body.status);
 
   if (errors.length > 0) {
     return { valid: false, errors };
@@ -450,7 +673,10 @@ function processProfileInput(body = {}) {
 
   const avatarSvg = generateAvatarSvg({
     initials: nameInfo.initials,
-    theme
+    handle: nameInfo.handle,
+    theme,
+    avatarStyle,
+    accentColor: accentPalette.hex
   });
 
   return {
@@ -467,6 +693,10 @@ function processProfileInput(body = {}) {
       socialLinks,
       avatarUrl,
       theme,
+      avatarStyle,
+      accentColor: accentPalette.hex,
+      cardPreset,
+      status,
       avatarSvg
     }
   };
@@ -474,6 +704,10 @@ function processProfileInput(body = {}) {
 
 module.exports = {
   THEMES,
+  AVATAR_STYLES,
+  ACCENT_PALETTES,
+  CARD_PRESETS,
+  STATUS_OPTIONS,
   escapeHtml,
   normalizeWhitespace,
   toTitleCase,
@@ -486,6 +720,10 @@ module.exports = {
   parseSocialLinks,
   validateAvatarUrl,
   resolveTheme,
+  resolveAvatarStyle,
+  resolveAccentPalette,
+  resolveCardPreset,
+  resolveStatus,
   generateAvatarSvg,
   processProfileInput
 };

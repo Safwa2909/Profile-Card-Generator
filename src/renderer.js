@@ -1,4 +1,15 @@
-const { THEMES, escapeHtml, resolveTheme, generateAvatarSvg } = require('./profileProcessor');
+const {
+  AVATAR_STYLES,
+  ACCENT_PALETTES,
+  CARD_PRESETS,
+  STATUS_OPTIONS,
+  escapeHtml,
+  resolveAvatarStyle,
+  resolveAccentPalette,
+  resolveCardPreset,
+  resolveStatus,
+  generateAvatarSvg
+} = require('./profileProcessor');
 
 const THEME_INIT_SCRIPT = `<script>(function(){try{if(localStorage.getItem('profileStudioMode')==='light'){document.documentElement.setAttribute('data-ui-mode','light');}}catch(e){}})();</script>`;
 
@@ -32,9 +43,11 @@ function renderAvatarMarkup(profile) {
   return `<div class="card-avatar-svg">${profile.avatarSvg}</div>`;
 }
 
-function renderProfileCardHtml(profile, { isPreview = false, showActions = true } = {}) {
-  const themeKey = resolveTheme(profile.theme);
-  const theme = THEMES[themeKey];
+function renderProfileCardHtml(profile, { isPreview = false, showActions = true, selectable = false } = {}) {
+  const palette = resolveAccentPalette(profile.accentColor, profile.theme);
+  const avatarStyle = resolveAvatarStyle(profile.avatarStyle);
+  const cardPreset = resolveCardPreset(profile.cardPreset);
+  const status = resolveStatus(profile.status);
   const bioHtml = escapeHtml(profile.bio).replace(/\n/g, '<br>');
 
   const skillsHtml = profile.skills && profile.skills.length > 0
@@ -60,34 +73,85 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true 
     ? `<span class="card-badge preview-badge">LIVE PREVIEW</span>`
     : `<span class="card-badge saved-badge">CARD #${escapeHtml(profile.id)}</span>`;
 
+  const statusPillHtml = status
+    ? `<div class="card-status-wrap"><span class="status-pill"><span class="status-dot"></span>${escapeHtml(status)}</span></div>`
+    : '';
+
   const actionLinks = !isPreview && profile.id && showActions
     ? `<div class="card-footer-actions">
-        <a class="card-link-btn" href="/profiles/${escapeHtml(profile.id)}">Open Card &rarr;</a>
-        <button type="button" class="card-delete-btn" data-delete-id="${escapeHtml(profile.id)}">Delete</button>
+        <button type="button" class="card-preview-btn" data-select-id="${escapeHtml(profile.id)}">Load Preview</button>
+        <div class="card-footer-right">
+          <a class="card-link-btn" href="/profiles/${escapeHtml(profile.id)}">Open &rarr;</a>
+          <button type="button" class="card-delete-btn" data-delete-id="${escapeHtml(profile.id)}">Delete</button>
+        </div>
       </div>`
     : '';
 
   const styleVars = [
-    `--card-banner-bg: ${theme.bannerBg}`,
-    `--card-banner-accent: ${theme.bannerAccent}`,
-    `--card-accent: ${theme.accentColor}`,
-    `--card-accent-light: ${theme.accentTextLight}`
+    `--card-banner-bg: ${palette.bannerBg}`,
+    `--card-banner-accent: ${palette.hex}`,
+    `--card-accent: ${palette.bright}`,
+    `--card-accent-hex: ${palette.hex}`,
+    `--card-accent-light: ${palette.lightText}`,
+    `--card-accent-soft: ${palette.soft}`
   ].join('; ');
 
+  const searchTokens = [
+    profile.name,
+    profile.role,
+    profile.handle,
+    status,
+    ...(profile.skills || [])
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  const headerHtml = cardPreset === 'terminal'
+    ? `<div class="card-terminal-bar">
+        <div class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+        <span class="terminal-title">~/profiles/${escapeHtml((profile.handle || '@user').replace(/^@/, ''))}</span>
+        ${statusBadge}
+      </div>`
+    : cardPreset === 'compact'
+      ? `<div class="card-compact-strip">
+          <span class="card-theme-tag">${escapeHtml(palette.label.toUpperCase())} &bull; ${escapeHtml(AVATAR_STYLES[avatarStyle].label.toUpperCase())}</span>
+          ${statusBadge}
+        </div>`
+      : `<div class="card-banner">
+          <span class="card-theme-tag">${escapeHtml(palette.label.toUpperCase())} &bull; ${escapeHtml(AVATAR_STYLES[avatarStyle].label.toUpperCase())}</span>
+          ${statusBadge}
+        </div>`;
+
+  const skillsHeading = cardPreset === 'terminal' ? '$ skills --list' : 'Skills';
+  const socialHeading = cardPreset === 'terminal' ? '$ links --public' : 'Social Links';
+
+  const identitySection = cardPreset === 'compact'
+    ? `<div class="card-compact-header">
+        <div class="card-avatar-wrap">${renderAvatarMarkup(profile)}</div>
+        <div class="card-identity">
+          <h2>${escapeHtml(profile.name)}</h2>
+          <p class="card-handle">${escapeHtml(profile.handle)}</p>
+          ${profile.role ? `<p class="card-role">${escapeHtml(profile.role)}</p>` : ''}
+          ${statusPillHtml}
+        </div>
+      </div>`
+    : `<div class="card-avatar-wrap">${renderAvatarMarkup(profile)}</div>
+       <div class="card-identity">
+         <h2>${escapeHtml(profile.name)}</h2>
+         <p class="card-handle">${escapeHtml(profile.handle)}</p>
+         ${profile.role ? `<p class="card-role">${escapeHtml(profile.role)}</p>` : ''}
+         ${statusPillHtml}
+       </div>`;
+
+  const selectableAttr = selectable && profile.id
+    ? `data-profile-id="${escapeHtml(profile.id)}" data-search-text="${escapeHtml(searchTokens)}"`
+    : '';
+
   return `
-<article class="profile-card" data-theme="${escapeHtml(themeKey)}" style="${styleVars}">
-  <div class="card-banner">
-    <span class="card-theme-tag">${escapeHtml(theme.label.toUpperCase())}</span>
-    ${statusBadge}
-  </div>
-  <div class="card-avatar-wrap">
-    ${renderAvatarMarkup(profile)}
-  </div>
-  <div class="card-identity">
-    <h2>${escapeHtml(profile.name)}</h2>
-    <p class="card-handle">${escapeHtml(profile.handle)}</p>
-    ${profile.role ? `<p class="card-role">${escapeHtml(profile.role)}</p>` : ''}
-  </div>
+<article class="profile-card ${selectable ? 'is-gallery-card' : ''}" data-preset="${escapeHtml(cardPreset)}" data-accent="${escapeHtml(palette.key)}" data-avatar-style="${escapeHtml(avatarStyle)}" ${selectableAttr} style="${styleVars}">
+  ${headerHtml}
+  ${identitySection}
   <p class="card-bio">${bioHtml}</p>
   <div class="card-meta-stats">
     <span>${escapeHtml(profile.bioWordCount ?? 0)} WORDS</span>
@@ -97,51 +161,97 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true 
     <span>${escapeHtml((profile.socialLinks || []).length)} LINKS</span>
   </div>
   <div class="card-section">
-    <h3>Skills</h3>
+    <h3>${escapeHtml(skillsHeading)}</h3>
     ${skillsHtml}
   </div>
   <div class="card-section">
-    <h3>Social Links</h3>
+    <h3>${escapeHtml(socialHeading)}</h3>
     ${socialHtml}
   </div>
   ${actionLinks}
 </article>`.trim();
 }
 
-function renderDefaultSampleCard() {
-  return renderProfileCardHtml(
-    {
-      name: 'Ada Lovelace',
-      role: 'Principal Systems Architect',
-      handle: '@ada-lovelace',
+function getDefaultSampleProfile() {
+  return {
+    name: 'Ada Lovelace',
+    role: 'Principal Systems Architect',
+    handle: '@ada-lovelace',
+    initials: 'AL',
+    bio: 'Designing resilient web tooling, crisp developer interfaces, and enduring software craft.',
+    bioWordCount: 11,
+    skills: ['Node.js', 'Express.js', 'SQLite', 'HTML', 'CSS'],
+    socialLinks: [
+      { platform: 'GitHub', url: 'https://github.com/ada-lovelace', handle: '@ada-lovelace' },
+      { platform: 'LinkedIn', url: 'https://linkedin.com/in/ada-lovelace', handle: '/in/ada-lovelace' }
+    ],
+    avatarUrl: null,
+    theme: 'carbon',
+    avatarStyle: 'monogram',
+    accentColor: '#D97706',
+    cardPreset: 'editorial',
+    status: 'Building',
+    avatarSvg: generateAvatarSvg({
       initials: 'AL',
-      bio: 'Designing resilient web tooling, crisp developer interfaces, and enduring software craft.',
-      bioWordCount: 11,
-      skills: ['Node.js', 'Express.js', 'SQLite', 'HTML', 'CSS'],
-      socialLinks: [
-        { platform: 'GitHub', url: 'https://github.com/ada-lovelace', handle: '@ada-lovelace' },
-        { platform: 'LinkedIn', url: 'https://linkedin.com/in/ada-lovelace', handle: '/in/ada-lovelace' }
-      ],
-      avatarUrl: null,
+      handle: '@ada-lovelace',
       theme: 'carbon',
-      avatarSvg: generateAvatarSvg({ initials: 'AL', theme: 'carbon' })
-    },
-    { isPreview: true, showActions: false }
-  );
+      avatarStyle: 'monogram',
+      accentColor: '#D97706'
+    })
+  };
 }
 
-function renderThemeOptions(selectedTheme = 'carbon') {
-  return Object.entries(THEMES)
-    .map(([key, theme]) => {
-      const checked = key === selectedTheme ? 'checked' : '';
+function renderDefaultSampleCard() {
+  return renderProfileCardHtml(getDefaultSampleProfile(), { isPreview: true, showActions: false });
+}
+
+function renderAvatarStyleOptions(selectedStyle = 'monogram') {
+  return Object.entries(AVATAR_STYLES)
+    .map(([key, item]) => {
+      const checked = key === selectedStyle ? 'checked' : '';
       return `
-        <label class="theme-option">
-          <input type="radio" name="theme" value="${escapeHtml(key)}" ${checked}>
-          <span class="theme-swatch" style="background: ${theme.bannerBg}; border-color: ${theme.bannerAccent};"></span>
-          <span>${escapeHtml(theme.label)}</span>
+        <label class="seg-option">
+          <input type="radio" name="avatarStyle" value="${escapeHtml(key)}" ${checked}>
+          <span>${escapeHtml(item.label)}</span>
         </label>`;
     })
     .join('');
+}
+
+function renderAccentPaletteSwatches(selectedHex = '#D97706') {
+  const resolved = resolveAccentPalette(selectedHex).hex;
+  return Object.values(ACCENT_PALETTES)
+    .map((palette) => {
+      const checked = palette.hex.toLowerCase() === resolved.toLowerCase() ? 'checked' : '';
+      return `
+        <label class="swatch-option" title="${escapeHtml(palette.label)} (${escapeHtml(palette.hex)})">
+          <input type="radio" name="accentColor" value="${escapeHtml(palette.hex)}" ${checked}>
+          <span class="swatch-chip" style="background: ${escapeHtml(palette.hex)};"></span>
+          <span class="swatch-name">${escapeHtml(palette.label)}</span>
+        </label>`;
+    })
+    .join('');
+}
+
+function renderCardPresetOptions(selectedPreset = 'editorial') {
+  return Object.entries(CARD_PRESETS)
+    .map(([key, item]) => {
+      const checked = key === selectedPreset ? 'checked' : '';
+      return `
+        <label class="seg-option">
+          <input type="radio" name="cardPreset" value="${escapeHtml(key)}" ${checked}>
+          <span>${escapeHtml(item.label)}</span>
+        </label>`;
+    })
+    .join('');
+}
+
+function renderStatusOptions(selectedStatus = '') {
+  return STATUS_OPTIONS.map((opt) => {
+    const label = opt || 'None';
+    const selected = opt === selectedStatus ? 'selected' : '';
+    return `<option value="${escapeHtml(opt)}" ${selected}>${escapeHtml(label)}</option>`;
+  }).join('');
 }
 
 function renderSavedGallery(profiles = []) {
@@ -150,7 +260,7 @@ function renderSavedGallery(profiles = []) {
   }
 
   return `<div class="gallery-grid">${profiles
-    .map((profile) => renderProfileCardHtml(profile, { isPreview: false, showActions: true }))
+    .map((profile) => renderProfileCardHtml(profile, { isPreview: false, showActions: true, selectable: true }))
     .join('')}</div>`;
 }
 
@@ -170,8 +280,12 @@ function renderHomePage({
   errors = [],
   notice = ''
 } = {}) {
+  const activeProfile = currentProfile || getDefaultSampleProfile();
   const previewCardHtml = currentCardHtml || renderDefaultSampleCard();
-  const selectedTheme = resolveTheme(formValues.theme);
+  const selectedAvatarStyle = resolveAvatarStyle(formValues.avatarStyle || activeProfile.avatarStyle);
+  const selectedAccent = resolveAccentPalette(formValues.accentColor || activeProfile.accentColor).hex;
+  const selectedPreset = resolveCardPreset(formValues.cardPreset || activeProfile.cardPreset);
+  const selectedStatus = resolveStatus(formValues.status !== undefined ? formValues.status : '');
 
   const errorBanner = errors.length
     ? `<div class="alert alert-error" role="alert">${errors.map((err) => `<p>${escapeHtml(err)}</p>`).join('')}</div>`
@@ -199,7 +313,7 @@ function renderHomePage({
       <div>
         <span class="eyebrow">PROFILE STUDIO &bull; DYNAMIC CARD BUILDER</span>
         <h1>User Profile Card Generator</h1>
-        <p class="subtitle">Compose profile details once. Normalize handles, skills, and links on the server to render bespoke HTML cards with matching vector avatars.</p>
+        <p class="subtitle">Compose profile details once. Normalize handles, skills, and links on the server to render bespoke HTML cards with deterministic vector avatars.</p>
       </div>
       <div class="header-controls">
         ${renderUiModeToggle()}
@@ -266,15 +380,50 @@ function renderHomePage({
             </div>
           </div>
 
-          <div class="input-group">
-            <label for="avatarUrl">Avatar Image URL <span class="hint">(optional &mdash; generates monogram SVG if empty)</span></label>
-            <input type="text" id="avatarUrl" name="avatarUrl" placeholder="https://example.com/avatar.jpg" value="${escapeHtml(formValues.avatarUrl || '')}">
+          <div class="studio-fieldset">
+            <div class="fieldset-header">
+              <span>Avatar Customizer</span>
+              <small>Server-generated deterministic SVG</small>
+            </div>
+
+            <div class="input-group">
+              <label>Avatar Style</label>
+              <div class="seg-grid four-col">
+                ${renderAvatarStyleOptions(selectedAvatarStyle)}
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label>Accent Palette</label>
+              <div class="swatch-grid">
+                ${renderAccentPaletteSwatches(selectedAccent)}
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label for="avatarUrl">Custom Avatar Image URL <span class="hint">(optional override)</span></label>
+              <input type="text" id="avatarUrl" name="avatarUrl" placeholder="Leave blank to use generated SVG artwork" value="${escapeHtml(formValues.avatarUrl || '')}">
+            </div>
           </div>
 
-          <div class="input-group">
-            <label>Card &amp; Avatar Theme</label>
-            <div class="theme-grid">
-              ${renderThemeOptions(selectedTheme)}
+          <div class="studio-fieldset">
+            <div class="fieldset-header">
+              <span>Card Layout &amp; Availability</span>
+              <small>Preset &amp; status badge</small>
+            </div>
+
+            <div class="input-group">
+              <label>Card Preset</label>
+              <div class="seg-grid three-col">
+                ${renderCardPresetOptions(selectedPreset)}
+              </div>
+            </div>
+
+            <div class="input-group">
+              <label for="status">Availability Status Pill</label>
+              <select id="status" name="status">
+                ${renderStatusOptions(selectedStatus)}
+              </select>
             </div>
           </div>
 
@@ -289,15 +438,17 @@ function renderHomePage({
         <div class="preview-toolbar">
           <div>
             <h2>Card Output</h2>
-            <p class="preview-sub">Dynamic HTML card &amp; monogram avatar</p>
+            <p class="preview-sub">Dynamic HTML card &amp; studio vector avatar</p>
           </div>
           <div class="toolbar-buttons">
             <button type="button" id="copyHtmlBtn" class="btn-ghost">Copy HTML</button>
+            <button type="button" id="downloadPngBtn" class="btn-ghost">Download PNG</button>
+            <button type="button" id="downloadSvgBtn" class="btn-ghost">Download Avatar (.svg)</button>
             <a id="shareCardLink" class="btn-ghost" href="${shareLinkHref}" ${shareLinkDisabled}>Open Page</a>
           </div>
         </div>
 
-        <div id="previewContainer" class="preview-stage">
+        <div id="previewContainer" class="preview-stage" data-avatar-handle="${escapeHtml(activeProfile.handle)}">
           ${previewCardHtml}
         </div>
       </div>
@@ -306,8 +457,11 @@ function renderHomePage({
     <section class="gallery-section panel">
       <div class="gallery-header">
         <div>
-          <h2>Saved Profiles Archive</h2>
-          <p>Previously generated cards stored in your workspace database.</p>
+          <h2>Saved Profiles Gallery</h2>
+          <p>Click any saved card to inspect it in Card Output, open its page, or delete it.</p>
+        </div>
+        <div class="gallery-search-wrap">
+          <input type="search" id="gallerySearchInput" placeholder="Filter by name, @handle, skill, or status..." aria-label="Filter saved profile cards">
         </div>
       </div>
       <div id="savedGallery">

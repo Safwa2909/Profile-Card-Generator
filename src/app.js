@@ -17,6 +17,14 @@ function createApp({ dbPath } = {}) {
   app.use(express.json());
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
+  function buildSerializedProfiles() {
+    return db.listProfiles().map((profile) => ({
+      ...profile,
+      cardHtml: renderProfileCardHtml(profile, { isPreview: false, showActions: true, selectable: true }),
+      previewHtml: renderProfileCardHtml(profile, { isPreview: false, showActions: false })
+    }));
+  }
+
   app.get('/', (req, res) => {
     const profiles = db.listProfiles();
     res.send(renderHomePage({ profiles }));
@@ -37,7 +45,7 @@ function createApp({ dbPath } = {}) {
 
     const saved = db.createProfile(result.data);
     const profiles = db.listProfiles();
-    const cardHtml = renderProfileCardHtml(saved);
+    const cardHtml = renderProfileCardHtml(saved, { isPreview: false, showActions: false });
 
     return res.status(201).send(
       renderHomePage({
@@ -45,9 +53,13 @@ function createApp({ dbPath } = {}) {
         currentCardHtml: cardHtml,
         currentProfile: saved,
         formValues: req.body,
-        notice: `Profile card #${saved.id} (${saved.name}) generated and saved to SQLite!`
+        notice: `Profile card #${saved.id} (${saved.name}) generated and saved to archive!`
       })
     );
+  });
+
+  app.get('/profiles', (req, res) => {
+    res.json({ success: true, profiles: buildSerializedProfiles() });
   });
 
   app.get('/profiles/:id', (req, res) => {
@@ -56,6 +68,17 @@ function createApp({ dbPath } = {}) {
       return res.status(404).send(renderNotFoundPage());
     }
     return res.send(renderProfileDetailPage(profile));
+  });
+
+  app.delete('/profiles/:id', (req, res) => {
+    const deleted = db.deleteProfile(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({
+        success: false,
+        message: 'Profile not found.'
+      });
+    }
+    return res.json({ success: true });
   });
 
   app.get('/api/health', (req, res) => {
@@ -68,12 +91,7 @@ function createApp({ dbPath } = {}) {
   });
 
   app.get('/api/profiles', (req, res) => {
-    const profiles = db.listProfiles();
-    const cards = profiles.map((profile) => ({
-      ...profile,
-      cardHtml: renderProfileCardHtml(profile)
-    }));
-    res.json({ success: true, profiles: cards });
+    res.json({ success: true, profiles: buildSerializedProfiles() });
   });
 
   app.post('/api/preview', (req, res) => {
@@ -107,7 +125,7 @@ function createApp({ dbPath } = {}) {
     }
 
     const saved = db.createProfile(result.data);
-    const cardHtml = renderProfileCardHtml(saved);
+    const cardHtml = renderProfileCardHtml(saved, { isPreview: false, showActions: false });
 
     return res.status(201).json({
       success: true,
