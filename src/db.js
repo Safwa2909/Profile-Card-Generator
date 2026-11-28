@@ -22,7 +22,7 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       skills_json TEXT NOT NULL DEFAULT '[]',
       social_links_json TEXT NOT NULL DEFAULT '[]',
       avatar_url TEXT,
-      theme TEXT NOT NULL DEFAULT 'violet',
+      theme TEXT NOT NULL DEFAULT 'carbon',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
@@ -65,7 +65,7 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       skills,
       socialLinks,
       avatarUrl: row.avatar_url || null,
-      theme: row.theme || 'violet',
+      theme: row.theme || 'carbon',
       createdAt: row.created_at,
       avatarSvg: generateAvatarSvg({ initials: row.initials, theme: row.theme })
     };
@@ -83,7 +83,7 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
         JSON.stringify(profileData.skills || []),
         JSON.stringify(profileData.socialLinks || []),
         profileData.avatarUrl || null,
-        profileData.theme || 'violet'
+        profileData.theme || 'carbon'
       );
 
       return this.getProfileById(Number(result.lastInsertRowid));

@@ -6,6 +6,7 @@ const {
   parseSkills,
   parseSocialLinks,
   processProfileInput,
+  resolveTheme,
   escapeHtml
 } = require('../src/profileProcessor');
 const { createDatabase } = require('../src/db');
@@ -54,7 +55,13 @@ describe('String manipulation and input processing', () => {
     assert.equal(escapeHtml('<script>alert("x")</script>'), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
   });
 
-  it('validates required fields and generates dynamic SVG avatar', () => {
+  it('resolves curated editorial themes and generates solid studio SVG avatar', () => {
+    assert.equal(resolveTheme('unknown'), 'carbon');
+    assert.equal(resolveTheme('terracotta'), 'terracotta');
+    assert.equal(resolveTheme('forest'), 'forest');
+    assert.equal(resolveTheme('slate'), 'slate');
+    assert.equal(resolveTheme('violet'), 'carbon');
+
     const invalid = processProfileInput({ name: '   ', bio: '' });
     assert.equal(invalid.valid, false);
     assert.equal(invalid.errors.length, 2);
@@ -63,12 +70,14 @@ describe('String manipulation and input processing', () => {
       name: 'linus torvalds',
       bio: 'Creator of Linux and Git.',
       skills: 'c, git, linux',
-      theme: 'emerald'
+      theme: 'forest'
     });
     assert.equal(valid.valid, true);
+    assert.equal(valid.data.theme, 'forest');
     assert.equal(valid.data.initials, 'LT');
     assert.ok(valid.data.avatarSvg.includes('<svg'));
     assert.ok(valid.data.avatarSvg.includes('>LT</text>'));
+    assert.ok(!valid.data.avatarSvg.includes('#8b5cf6'));
   });
 });
 
@@ -108,6 +117,7 @@ describe('SQLite persistence and Express routes', () => {
     const created = db.createProfile(processed.data);
     assert.equal(created.id, 1);
     assert.equal(created.name, 'Margaret Hamilton');
+    assert.equal(created.theme, 'carbon');
     assert.deepEqual(created.skills, ['C', 'Systems', 'Testing']);
 
     const fetched = db.getProfileById(1);
@@ -118,11 +128,14 @@ describe('SQLite persistence and Express routes', () => {
     assert.equal(db.listProfiles().length, 0);
   });
 
-  it('serves the form page at GET /', async () => {
+  it('serves the redesigned studio form page at GET /', async () => {
     const res = await fetch(`${baseUrl}/`);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.ok(html.includes('User Profile Card Generator'));
+    assert.ok(html.includes('PROFILE STUDIO &bull; DYNAMIC CARD BUILDER'));
+    assert.ok(html.includes('Space+Grotesk'));
+    assert.ok(html.includes('JetBrains+Mono'));
+    assert.ok(html.includes('uiModeToggle'));
     assert.ok(html.includes('action="/generate"'));
   });
 
@@ -133,14 +146,16 @@ describe('SQLite persistence and Express routes', () => {
       body: JSON.stringify({
         name: 'alan turing',
         bio: 'Mathematician and computer scientist.',
-        skills: 'logic, cryptography'
+        skills: 'logic, cryptography',
+        theme: 'terracotta'
       })
     });
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.success, true);
     assert.ok(data.cardHtml.includes('Alan Turing'));
-    assert.ok(data.cardHtml.includes('Live Server Preview'));
+    assert.ok(data.cardHtml.includes('data-theme="terracotta"'));
+    assert.ok(data.cardHtml.includes('LIVE PREVIEW'));
     assert.equal(appBundle.db.listProfiles().length, 0);
   });
 
@@ -151,7 +166,7 @@ describe('SQLite persistence and Express routes', () => {
       bio: 'Calculated trajectories for Mercury and Apollo missions.',
       skills: 'math, orbital mechanics, python',
       github: 'kjohnson',
-      theme: 'sunset'
+      theme: 'slate'
     });
 
     const res = await fetch(`${baseUrl}/generate`, {
@@ -163,7 +178,7 @@ describe('SQLite persistence and Express routes', () => {
     const html = await res.text();
     assert.ok(html.includes('Katherine Johnson'));
     assert.ok(html.includes('@katherine-johnson'));
-    assert.ok(html.includes('Saved #1'));
+    assert.ok(html.includes('CARD #1'));
 
     const detailRes = await fetch(`${baseUrl}/profiles/1`);
     assert.equal(detailRes.status, 200);

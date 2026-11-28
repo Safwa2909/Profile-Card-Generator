@@ -1,34 +1,59 @@
 const THEMES = {
-  violet: {
-    label: 'Violet Cyan',
-    primary: '#8b5cf6',
-    secondary: '#06b6d4',
-    accentSoft: 'rgba(139, 92, 246, 0.22)'
+  carbon: {
+    label: 'Carbon',
+    bannerBg: '#19191C',
+    bannerAccent: '#D97706',
+    avatarBg: '#141416',
+    avatarRing: '#D97706',
+    avatarText: '#F59E0B',
+    accentColor: '#F59E0B',
+    accentTextLight: '#B45309',
+    softBg: '#1F1F23',
+    softBorder: '#323236'
   },
-  emerald: {
-    label: 'Emerald Teal',
-    primary: '#10b981',
-    secondary: '#0ea5e9',
-    accentSoft: 'rgba(16, 185, 129, 0.22)'
+  terracotta: {
+    label: 'Terracotta',
+    bannerBg: '#7C2D12',
+    bannerAccent: '#EA580C',
+    avatarBg: '#9A3412',
+    avatarRing: '#FDBA74',
+    avatarText: '#FFF7ED',
+    accentColor: '#FB923C',
+    accentTextLight: '#C2410C',
+    softBg: '#231A17',
+    softBorder: '#432B23'
   },
-  sunset: {
-    label: 'Sunset Amber',
-    primary: '#f97316',
-    secondary: '#ec4899',
-    accentSoft: 'rgba(249, 115, 22, 0.22)'
-  },
-  rose: {
-    label: 'Rose Indigo',
-    primary: '#f43f5e',
-    secondary: '#6366f1',
-    accentSoft: 'rgba(244, 63, 94, 0.22)'
+  forest: {
+    label: 'Forest',
+    bannerBg: '#143326',
+    bannerAccent: '#2D6A4F',
+    avatarBg: '#1B4332',
+    avatarRing: '#74C69D',
+    avatarText: '#ECFDF5',
+    accentColor: '#6EE7B7',
+    accentTextLight: '#15803D',
+    softBg: '#16211C',
+    softBorder: '#283B31'
   },
   slate: {
-    label: 'Midnight Slate',
-    primary: '#64748b',
-    secondary: '#38bdf8',
-    accentSoft: 'rgba(100, 116, 139, 0.25)'
+    label: 'Slate',
+    bannerBg: '#27272A',
+    bannerAccent: '#71717A',
+    avatarBg: '#1F1F23',
+    avatarRing: '#A1A1AA',
+    avatarText: '#F4F4F5',
+    accentColor: '#D4D4D8',
+    accentTextLight: '#3F3F46',
+    softBg: '#1F1F23',
+    softBorder: '#34343A'
   }
+};
+
+const LEGACY_THEME_MAP = {
+  violet: 'carbon',
+  emerald: 'forest',
+  sunset: 'terracotta',
+  rose: 'terracotta'
 };
 
 const SKILL_CASING_MAP = {
@@ -368,25 +393,29 @@ function validateAvatarUrl(rawUrl) {
 
 function resolveTheme(rawTheme) {
   const key = String(rawTheme ?? '').trim().toLowerCase();
-  return THEMES[key] ? key : 'violet';
+  if (THEMES[key]) return key;
+  if (LEGACY_THEME_MAP[key]) return LEGACY_THEME_MAP[key];
+  return 'carbon';
 }
 
-function generateAvatarSvg({ initials = 'UP', theme = 'violet' }) {
-  const palette = THEMES[resolveTheme(theme)];
+function generateAvatarSvg({ initials = 'UP', theme = 'carbon' }) {
+  const themeKey = resolveTheme(theme);
+  const palette = THEMES[themeKey];
   const safeInitials = escapeHtml(String(initials).slice(0, 2).toUpperCase() || 'UP');
-  const gradId = `avatarGrad-${resolveTheme(theme)}`;
+  const patternId = `studioGrid-${themeKey}`;
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160" role="img" aria-label="Avatar ${safeInitials}">`,
     `  <defs>`,
-    `    <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">`,
-    `      <stop offset="0%" stop-color="${palette.primary}"/>`,
-    `      <stop offset="100%" stop-color="${palette.secondary}"/>`,
-    `    </linearGradient>`,
+    `    <pattern id="${patternId}" width="16" height="16" patternUnits="userSpaceOnUse">`,
+    `      <path d="M 16 0 L 0 0 0 16" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>`,
+    `    </pattern>`,
     `  </defs>`,
-    `  <rect width="160" height="160" rx="80" fill="url(#${gradId})"/>`,
-    `  <circle cx="80" cy="80" r="71" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>`,
-    `  <text x="80" y="94" text-anchor="middle" fill="#ffffff" font-family="Poppins, Segoe UI, Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="2">${safeInitials}</text>`,
+    `  <rect width="160" height="160" rx="80" fill="${palette.avatarBg}"/>`,
+    `  <rect width="160" height="160" rx="80" fill="url(#${patternId})"/>`,
+    `  <circle cx="80" cy="80" r="71" fill="none" stroke="${palette.avatarRing}" stroke-width="2" stroke-opacity="0.85"/>`,
+    `  <circle cx="80" cy="80" r="64" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>`,
+    `  <text x="80" y="95" text-anchor="middle" fill="${palette.avatarText}" font-family="'Space Grotesk', Inter, system-ui, sans-serif" font-size="50" font-weight="700" letter-spacing="2">${safeInitials}</text>`,
     `</svg>`
   ].join('\n');
 }

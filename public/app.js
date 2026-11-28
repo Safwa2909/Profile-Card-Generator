@@ -6,6 +6,39 @@ const previewContainer = document.getElementById('previewContainer');
 const savedGallery = document.getElementById('savedGallery');
 const savedCountBadge = document.getElementById('savedCountBadge');
 const formFeedback = document.getElementById('formFeedback');
+const uiModeToggle = document.getElementById('uiModeToggle');
+const uiModeLabel = document.getElementById('uiModeLabel');
+
+const UI_MODE_KEY = 'profileStudioMode';
+
+function syncUiModeLabel() {
+  if (!uiModeLabel) return;
+  const isLight = document.documentElement.getAttribute('data-ui-mode') === 'light';
+  uiModeLabel.textContent = isLight ? 'Dark Carbon' : 'Light Editorial';
+}
+
+syncUiModeLabel();
+
+if (uiModeToggle) {
+  uiModeToggle.addEventListener('click', () => {
+    const isCurrentlyLight = document.documentElement.getAttribute('data-ui-mode') === 'light';
+    const nextMode = isCurrentlyLight ? 'dark' : 'light';
+
+    if (nextMode === 'light') {
+      document.documentElement.setAttribute('data-ui-mode', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-ui-mode');
+    }
+
+    try {
+      localStorage.setItem(UI_MODE_KEY, nextMode);
+    } catch {
+      // Ignore storage failures in restricted contexts
+    }
+
+    syncUiModeLabel();
+  });
+}
 
 function collectFormPayload() {
   const formData = new FormData(form);
@@ -19,7 +52,7 @@ function collectFormPayload() {
     twitter: formData.get('twitter') || '',
     website: formData.get('website') || '',
     avatarUrl: formData.get('avatarUrl') || '',
-    theme: formData.get('theme') || 'violet'
+    theme: formData.get('theme') || 'carbon'
   };
 }
 
@@ -48,11 +81,11 @@ async function refreshGallery() {
   const data = await response.json();
   if (!data.success) return;
 
-  savedCountBadge.textContent = `${data.profiles.length} Saved in DB`;
+  savedCountBadge.textContent = `${data.profiles.length} Saved Cards`;
 
   if (data.profiles.length === 0) {
     savedGallery.innerHTML =
-      '<div class="gallery-empty">No saved profiles in the database yet. Fill out the form above and click <strong>Save &amp; Generate Card</strong> to persist your first profile.</div>';
+      '<div class="gallery-empty">No saved profile cards yet. Fill out the studio form above and click <strong>Save &amp; Generate Card</strong> to store your first card.</div>';
     return;
   }
 
@@ -90,6 +123,15 @@ if (previewBtn) {
 }
 
 if (form) {
+  form.addEventListener('change', (event) => {
+    if (event.target && event.target.name === 'theme') {
+      const payload = collectFormPayload();
+      if (payload.name.trim() && payload.bio.trim()) {
+        requestServerPreview();
+      }
+    }
+  });
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     clearFeedback();
@@ -111,7 +153,7 @@ if (form) {
       previewContainer.innerHTML = data.cardHtml;
       shareCardLink.href = `/profiles/${data.profile.id}`;
       shareCardLink.hidden = false;
-      showFeedback('success', `Saved profile #${data.profile.id} (${data.profile.name}) to SQLite database!`);
+      showFeedback('success', `Saved card #${data.profile.id} (${data.profile.name}) to your studio archive.`);
 
       await refreshGallery();
     } catch (error) {
