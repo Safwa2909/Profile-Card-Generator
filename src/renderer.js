@@ -268,9 +268,9 @@ function renderHomePage({
 } = {}) {
   const activeProfile = currentProfile || getDefaultSampleProfile();
   const previewCardHtml = currentCardHtml || renderDefaultSampleCard();
-  const selectedAvatarStyle = resolveAvatarStyle(formValues.avatarStyle || activeProfile.avatarStyle);
-  const selectedAccent = resolveAccentPalette(formValues.accentColor || activeProfile.accentColor).hex;
-  const selectedPreset = resolveCardPreset(formValues.cardPreset || activeProfile.cardPreset);
+  const selectedAvatarStyle = resolveAvatarStyle(formValues.avatarStyle || 'monogram');
+  const selectedAccent = resolveAccentPalette(formValues.accentColor || '#D97706').hex;
+  const selectedPreset = resolveCardPreset(formValues.cardPreset || 'editorial');
   const selectedStatus = resolveStatus(formValues.status !== undefined ? formValues.status : '');
 
   const errorBanner = errors.length
@@ -416,6 +416,7 @@ function renderHomePage({
           <div class="form-actions">
             <button type="button" id="previewBtn" class="btn-secondary">Preview Card &amp; Avatar</button>
             <button type="submit" id="submitBtn" class="btn-primary">Save &amp; Generate Card</button>
+            <button type="button" id="clearFormBtn" class="btn-subtle">Clear Form</button>
           </div>
         </form>
       </div>

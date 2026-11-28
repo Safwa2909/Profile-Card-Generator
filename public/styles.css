@@ -385,9 +385,25 @@ html[data-ui-mode="light"] .studio-fieldset {
 
 .form-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
   margin-top: 12px;
+}
+
+.btn-subtle {
+  padding: 13px 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.btn-subtle:hover {
+  border-color: var(--border-pill);
+  color: var(--text-primary);
 }
 
 button,

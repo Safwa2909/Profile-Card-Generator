@@ -209,6 +209,7 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.ok(html.includes('Avatar Customizer'));
     assert.ok(html.includes('downloadPngBtn'));
     assert.ok(html.includes('downloadSvgBtn'));
+    assert.ok(html.includes('clearFormBtn'));
     assert.ok(html.includes('gallerySearchInput'));
     assert.ok(html.includes('Terminal Dev'));
     assert.ok(html.includes('Compact Badge'));
@@ -263,6 +264,7 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.ok(html.includes('Katherine Johnson'));
     assert.ok(html.includes('data-preset="compact"'));
     assert.ok(html.includes('Building'));
+    assert.ok(html.includes('id="name" name="name" required placeholder="e.g. grace hopper" value=""'));
     assert.ok(!html.includes('CARD #'));
     assert.ok(!html.includes('card-meta-stats'));
 

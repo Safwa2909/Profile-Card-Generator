@@ -1,5 +1,6 @@
 const form = document.getElementById('profileForm');
 const previewBtn = document.getElementById('previewBtn');
+const clearFormBtn = document.getElementById('clearFormBtn');
 const copyHtmlBtn = document.getElementById('copyHtmlBtn');
 const downloadPngBtn = document.getElementById('downloadPngBtn');
 const downloadSvgBtn = document.getElementById('downloadSvgBtn');
@@ -79,43 +80,28 @@ function collectFormPayload() {
   };
 }
 
-function populateFormFromProfile(profile) {
-  if (!form || !profile) return;
+function resetFormToDefaults() {
+  if (!form) return;
 
-  const setVal = (name, val) => {
-    const el = form.elements.namedItem(name);
-    if (el) el.value = val ?? '';
-  };
-
-  setVal('name', profile.name || '');
-  setVal('role', profile.role || '');
-  setVal('bio', profile.bio || '');
-  setVal('skills', Array.isArray(profile.skills) ? profile.skills.join(', ') : '');
-  setVal('avatarUrl', profile.avatarUrl || '');
-  setVal('status', profile.status || '');
-
-  const socialMap = { GitHub: '', LinkedIn: '', X: '', Website: '' };
-  for (const link of profile.socialLinks || []) {
-    if (link.platform === 'GitHub' && !socialMap.GitHub) socialMap.GitHub = link.url;
-    else if (link.platform === 'LinkedIn' && !socialMap.LinkedIn) socialMap.LinkedIn = link.url;
-    else if (link.platform === 'X' && !socialMap.X) socialMap.X = link.url;
-    else if (!socialMap.Website) socialMap.Website = link.url;
+  const clearNames = ['name', 'role', 'bio', 'skills', 'github', 'linkedin', 'twitter', 'website', 'avatarUrl'];
+  for (const fieldName of clearNames) {
+    const el = form.elements.namedItem(fieldName);
+    if (el) el.value = '';
   }
-  setVal('github', socialMap.GitHub);
-  setVal('linkedin', socialMap.LinkedIn);
-  setVal('twitter', socialMap.X);
-  setVal('website', socialMap.Website);
+
+  const statusSelect = form.elements.namedItem('status');
+  if (statusSelect) statusSelect.value = '';
 
   const checkRadio = (name, value) => {
     const radios = form.querySelectorAll(`input[name="${name}"]`);
     for (const radio of radios) {
-      radio.checked = radio.value.toLowerCase() === String(value || '').toLowerCase();
+      radio.checked = radio.value.toLowerCase() === String(value).toLowerCase();
     }
   };
 
-  checkRadio('avatarStyle', profile.avatarStyle || 'monogram');
-  checkRadio('accentColor', profile.accentColor || '#D97706');
-  checkRadio('cardPreset', profile.cardPreset || 'editorial');
+  checkRadio('avatarStyle', 'monogram');
+  checkRadio('accentColor', '#D97706');
+  checkRadio('cardPreset', 'editorial');
 }
 
 function showFeedback(type, messages) {
@@ -222,6 +208,13 @@ if (previewBtn) {
   previewBtn.addEventListener('click', requestServerPreview);
 }
 
+if (clearFormBtn) {
+  clearFormBtn.addEventListener('click', () => {
+    resetFormToDefaults();
+    clearFeedback();
+  });
+}
+
 if (form) {
   form.addEventListener('change', (event) => {
     const targetName = event.target?.name;
@@ -263,6 +256,7 @@ if (form) {
       shareCardLink.hidden = false;
       showFeedback('success', `Saved profile card for ${data.profile.name} to your studio archive.`);
 
+      resetFormToDefaults();
       await refreshGallery();
     } catch {
       showFeedback('error', 'Network error while generating profile card.');
@@ -580,8 +574,8 @@ async function loadSavedProfileIntoPreview(id) {
     shareCardLink.href = `/profiles/${item.id}`;
     shareCardLink.hidden = false;
   }
-  populateFormFromProfile(item);
-  previewContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const previewPanel = previewContainer.closest('.preview-panel') || previewContainer;
+  previewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 if (savedGallery) {

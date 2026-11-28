@@ -52,7 +52,7 @@ function createApp({ dbPath } = {}) {
         profiles,
         currentCardHtml: cardHtml,
         currentProfile: saved,
-        formValues: req.body,
+        formValues: {},
         notice: `Profile card for ${saved.name} generated and saved to archive!`
       })
     );
