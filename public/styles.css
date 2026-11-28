@@ -466,6 +466,43 @@ button,
   display: none;
 }
 
+.edit-mode-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+}
+
+.edit-mode-banner[hidden] {
+  display: none;
+}
+
+.edit-mode-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.edit-mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-hover);
+}
+
+html[data-ui-mode="light"] .edit-mode-dot {
+  background: var(--accent);
+}
+
 .alert {
   border-radius: 10px;
   padding: 12px 14px;
@@ -828,13 +865,20 @@ html[data-ui-mode="light"] .status-dot {
   margin-top: auto;
 }
 
+.card-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .card-footer-right {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.card-preview-btn {
+.card-preview-btn,
+.card-edit-btn {
   border: 1px solid var(--border-pill);
   background: var(--bg-pill);
   color: var(--text-pill);
@@ -845,8 +889,17 @@ html[data-ui-mode="light"] .status-dot {
   font-weight: 500;
 }
 
-.card-preview-btn:hover {
+.card-preview-btn:hover,
+.card-edit-btn:hover {
   border-color: var(--accent);
+}
+
+.card-edit-btn {
+  color: var(--accent-hover);
+}
+
+html[data-ui-mode="light"] .card-edit-btn {
+  color: var(--accent);
 }
 
 .card-link-btn {

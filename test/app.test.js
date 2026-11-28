@@ -196,6 +196,26 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     const fetched = db.getProfileById(1);
     assert.equal(fetched.handle, '@margaret-hamilton');
 
+    const updatedData = processProfileInput({
+      name: 'margaret e. hamilton',
+      role: 'director of software engineering',
+      bio: 'Led Apollo Guidance Computer software.',
+      skills: 'c, systems, aerospace',
+      github: 'mhamilton',
+      avatarStyle: 'pixel',
+      accentColor: '#15803D',
+      cardPreset: 'terminal',
+      status: 'Building'
+    });
+    const updated = db.updateProfile(1, updatedData.data);
+    assert.equal(updated.id, 1);
+    assert.equal(updated.name, 'Margaret E. Hamilton');
+    assert.equal(updated.avatarStyle, 'pixel');
+    assert.equal(updated.accentColor, '#15803D');
+    assert.equal(updated.cardPreset, 'terminal');
+    assert.equal(updated.status, 'Building');
+    assert.equal(db.updateProfile(999, updatedData.data), null);
+
     assert.equal(db.listProfiles().length, 1);
     assert.equal(db.deleteProfile(1), true);
     assert.equal(db.listProfiles().length, 0);
@@ -210,6 +230,8 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.ok(html.includes('downloadPngBtn'));
     assert.ok(html.includes('downloadSvgBtn'));
     assert.ok(html.includes('clearFormBtn'));
+    assert.ok(html.includes('editModeBanner'));
+    assert.ok(html.includes('cancelEditBtn'));
     assert.ok(html.includes('gallerySearchInput'));
     assert.ok(html.includes('Terminal Dev'));
     assert.ok(html.includes('Compact Badge'));
@@ -275,6 +297,7 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.equal(listData.profiles.length, 1);
     assert.equal(listData.profiles[0].avatarStyle, 'geometric');
     assert.ok(listData.profiles[0].cardHtml.includes('load-preview-btn'));
+    assert.ok(listData.profiles[0].cardHtml.includes('edit-profile-btn'));
     assert.ok(listData.profiles[0].previewHtml.includes('Katherine Johnson'));
     assert.ok(listData.profiles[0].avatarSvg.includes('<svg'));
     assert.ok(!listData.profiles[0].cardHtml.includes('CARD #'));
@@ -324,5 +347,66 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
 
     const notFoundRes = await fetch(`${baseUrl}/profiles/${created.profile.id}`);
     assert.equal(notFoundRes.status, 404);
+  });
+
+  it('updates an existing profile via PUT /profiles/:id and validates missing or invalid payloads', async () => {
+    const createRes = await fetch(`${baseUrl}/profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'grace hopper',
+        role: 'compiler pioneer',
+        bio: 'Created the first linker and COBOL.',
+        skills: 'cobol, compilers',
+        avatarStyle: 'monogram',
+        accentColor: '#D97706',
+        cardPreset: 'editorial',
+        status: 'Building'
+      })
+    });
+    assert.equal(createRes.status, 201);
+    const created = await createRes.json();
+
+    const updateRes = await fetch(`${baseUrl}/profiles/${created.profile.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'admiral grace hopper',
+        role: 'rear admiral & computer scientist',
+        bio: 'Pioneered machine-independent programming languages.',
+        skills: 'cobol, compilers, leadership',
+        github: 'ghopper',
+        avatarStyle: 'character',
+        accentColor: '#C2410C',
+        cardPreset: 'terminal',
+        status: 'Available for Hire'
+      })
+    });
+    assert.equal(updateRes.status, 200);
+    const updated = await updateRes.json();
+    assert.equal(updated.success, true);
+    assert.equal(updated.profile.id, created.profile.id);
+    assert.equal(updated.profile.name, 'Admiral Grace Hopper');
+    assert.equal(updated.profile.handle, '@admiral-grace-hopper');
+    assert.equal(updated.profile.avatarStyle, 'character');
+    assert.equal(updated.profile.accentColor, '#C2410C');
+    assert.equal(updated.profile.cardPreset, 'terminal');
+    assert.equal(updated.profile.status, 'Available for Hire');
+    assert.ok(updated.cardHtml.includes('Admiral Grace Hopper'));
+    assert.ok(updated.avatarSvg.includes('<svg'));
+
+    const badUpdate = await fetch(`${baseUrl}/profiles/${created.profile.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '', bio: '' })
+    });
+    assert.equal(badUpdate.status, 400);
+
+    const missingUpdate = await fetch(`${baseUrl}/profiles/9999`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ghost', bio: 'Missing row.' })
+    });
+    assert.equal(missingUpdate.status, 404);
   });
 });

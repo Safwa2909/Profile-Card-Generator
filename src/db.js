@@ -65,6 +65,24 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
 
   const selectByIdStmt = db.prepare(`SELECT * FROM profiles WHERE id = ?`);
   const selectAllStmt = db.prepare(`SELECT * FROM profiles ORDER BY id DESC LIMIT ?`);
+  const updateByIdStmt = db.prepare(`
+    UPDATE profiles SET
+      name = ?,
+      role = ?,
+      handle = ?,
+      initials = ?,
+      bio = ?,
+      bio_word_count = ?,
+      skills_json = ?,
+      social_links_json = ?,
+      avatar_url = ?,
+      theme = ?,
+      avatar_style = ?,
+      accent_color = ?,
+      card_preset = ?,
+      status = ?
+    WHERE id = ?
+  `);
   const deleteByIdStmt = db.prepare(`DELETE FROM profiles WHERE id = ?`);
 
   function hydrateRow(row) {
@@ -150,6 +168,33 @@ function createDatabase(dbPath = path.join(__dirname, '..', 'data', 'profiles.db
       const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
       const rows = selectAllStmt.all(safeLimit);
       return rows.map(hydrateRow);
+    },
+
+    updateProfile(id, profileData) {
+      const numericId = Number(id);
+      if (!Number.isInteger(numericId) || numericId <= 0) return null;
+
+      const palette = resolveAccentPalette(profileData.accentColor, profileData.theme);
+      const result = updateByIdStmt.run(
+        profileData.name,
+        profileData.role || '',
+        profileData.handle,
+        profileData.initials,
+        profileData.bio,
+        profileData.bioWordCount || 0,
+        JSON.stringify(profileData.skills || []),
+        JSON.stringify(profileData.socialLinks || []),
+        profileData.avatarUrl || null,
+        profileData.theme || 'carbon',
+        resolveAvatarStyle(profileData.avatarStyle),
+        palette.hex,
+        resolveCardPreset(profileData.cardPreset),
+        resolveStatus(profileData.status),
+        numericId
+      );
+
+      if (result.changes === 0) return null;
+      return this.getProfileById(numericId);
     },
 
     deleteProfile(id) {

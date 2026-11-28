@@ -1,6 +1,10 @@
 const form = document.getElementById('profileForm');
 const previewBtn = document.getElementById('previewBtn');
+const submitBtn = document.getElementById('submitBtn');
 const clearFormBtn = document.getElementById('clearFormBtn');
+const editModeBanner = document.getElementById('editModeBanner');
+const editModeLabel = document.getElementById('editModeLabel');
+const cancelEditBtn = document.getElementById('cancelEditBtn');
 const copyHtmlBtn = document.getElementById('copyHtmlBtn');
 const downloadPngBtn = document.getElementById('downloadPngBtn');
 const downloadSvgBtn = document.getElementById('downloadSvgBtn');
@@ -17,6 +21,7 @@ const UI_MODE_KEY = 'profileStudioMode';
 const savedProfilesMap = new Map();
 let activeAvatarSvg = '';
 let activeAvatarHandle = '@user-profile';
+let editingProfileId = null;
 
 function syncUiModeLabel() {
   if (!uiModeLabel) return;
@@ -102,6 +107,77 @@ function resetFormToDefaults() {
   checkRadio('avatarStyle', 'monogram');
   checkRadio('accentColor', '#D97706');
   checkRadio('cardPreset', 'editorial');
+}
+
+function populateFormForEdit(profile) {
+  if (!form || !profile) return;
+
+  const setVal = (name, val) => {
+    const el = form.elements.namedItem(name);
+    if (el) el.value = val ?? '';
+  };
+
+  setVal('name', profile.name || '');
+  setVal('role', profile.role || '');
+  setVal('bio', profile.bio || '');
+  setVal('skills', Array.isArray(profile.skills) ? profile.skills.join(', ') : '');
+  setVal('avatarUrl', profile.avatarUrl || '');
+  setVal('status', profile.status || '');
+
+  const socialMap = { GitHub: '', LinkedIn: '', X: '', Website: '' };
+  for (const link of profile.socialLinks || []) {
+    if (link.platform === 'GitHub' && !socialMap.GitHub) socialMap.GitHub = link.url;
+    else if (link.platform === 'LinkedIn' && !socialMap.LinkedIn) socialMap.LinkedIn = link.url;
+    else if (link.platform === 'X' && !socialMap.X) socialMap.X = link.url;
+    else if (!socialMap.Website) socialMap.Website = link.url;
+  }
+  setVal('github', socialMap.GitHub);
+  setVal('linkedin', socialMap.LinkedIn);
+  setVal('twitter', socialMap.X);
+  setVal('website', socialMap.Website);
+
+  const checkRadio = (name, value) => {
+    const radios = form.querySelectorAll(`input[name="${name}"]`);
+    for (const radio of radios) {
+      radio.checked = radio.value.toLowerCase() === String(value || '').toLowerCase();
+    }
+  };
+
+  checkRadio('avatarStyle', profile.avatarStyle || 'monogram');
+  checkRadio('accentColor', profile.accentColor || '#D97706');
+  checkRadio('cardPreset', profile.cardPreset || 'editorial');
+}
+
+function enterEditMode(profile) {
+  if (!profile) return;
+  editingProfileId = profile.id;
+  populateFormForEdit(profile);
+  clearFeedback();
+
+  if (editModeLabel) {
+    editModeLabel.textContent = `Editing Profile: ${profile.name}`;
+  }
+  if (editModeBanner) {
+    editModeBanner.hidden = false;
+  }
+  if (submitBtn) {
+    submitBtn.textContent = 'Update Profile Card';
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function exitEditMode({ resetForm = false } = {}) {
+  editingProfileId = null;
+  if (editModeBanner) {
+    editModeBanner.hidden = true;
+  }
+  if (submitBtn) {
+    submitBtn.textContent = 'Save & Generate Card';
+  }
+  if (resetForm) {
+    resetFormToDefaults();
+  }
 }
 
 function showFeedback(type, messages) {
@@ -210,7 +286,14 @@ if (previewBtn) {
 
 if (clearFormBtn) {
   clearFormBtn.addEventListener('click', () => {
-    resetFormToDefaults();
+    exitEditMode({ resetForm: true });
+    clearFeedback();
+  });
+}
+
+if (cancelEditBtn) {
+  cancelEditBtn.addEventListener('click', () => {
+    exitEditMode({ resetForm: true });
     clearFeedback();
   });
 }
@@ -236,27 +319,39 @@ if (form) {
     clearFeedback();
 
     const payload = collectFormPayload();
+    const isEditing = editingProfileId !== null && editingProfileId !== undefined;
+    const endpoint = isEditing
+      ? `/profiles/${encodeURIComponent(editingProfileId)}`
+      : '/profiles';
+    const method = isEditing ? 'PUT' : 'POST';
+
     try {
-      const response = await fetch('/api/profiles', {
-        method: 'POST',
+      const response = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
       const data = await response.json();
       if (!response.ok || !data.success) {
-        showFeedback('error', data.errors || 'Failed to save profile card.');
+        showFeedback('error', data.errors || data.message || 'Failed to save profile card.');
         return;
       }
 
       previewContainer.innerHTML = data.cardHtml;
-      activeAvatarSvg = data.profile.avatarSvg || '';
+      previewContainer.setAttribute('data-avatar-handle', data.profile.handle || '@user-profile');
+      activeAvatarSvg = data.avatarSvg || data.profile.avatarSvg || '';
       activeAvatarHandle = data.profile.handle || '@user-profile';
       shareCardLink.href = `/profiles/${data.profile.id}`;
       shareCardLink.hidden = false;
-      showFeedback('success', `Saved profile card for ${data.profile.name} to your studio archive.`);
+      showFeedback(
+        'success',
+        isEditing
+          ? `Updated profile card for ${data.profile.name}.`
+          : `Saved profile card for ${data.profile.name} to your studio archive.`
+      );
 
-      resetFormToDefaults();
+      exitEditMode({ resetForm: true });
       await refreshGallery();
     } catch {
       showFeedback('error', 'Network error while generating profile card.');
@@ -560,24 +655,32 @@ if (gallerySearchInput) {
   gallerySearchInput.addEventListener('input', applyGalleryFilter);
 }
 
-async function loadSavedProfileIntoPreview(id) {
+async function resolveProfileRecord(id) {
   let item = savedProfilesMap.get(String(id));
   if (!item) {
     await refreshGallery();
     item = savedProfilesMap.get(String(id));
   }
 
-  let previewHtml = item ? (item.previewHtml || item.cardHtml) : '';
-
-  if (!item || !previewHtml) {
+  if (!item) {
     const res = await fetch(`/api/profiles/${encodeURIComponent(id)}`);
-    if (!res.ok) return;
+    if (!res.ok) return null;
     const data = await res.json();
-    if (!data.success || !data.profile) return;
-    item = data.profile;
-    previewHtml = data.cardHtml;
+    if (!data.success || !data.profile) return null;
+    return {
+      ...data.profile,
+      previewHtml: data.cardHtml
+    };
   }
 
+  return item;
+}
+
+async function loadSavedProfileIntoPreview(id) {
+  const item = await resolveProfileRecord(id);
+  if (!item) return;
+
+  const previewHtml = item.previewHtml || item.cardHtml;
   previewContainer.innerHTML = previewHtml;
   previewContainer.setAttribute('data-avatar-handle', item.handle || '@user-profile');
   activeAvatarSvg = item.avatarSvg || '';
@@ -605,7 +708,21 @@ if (savedGallery) {
       const data = await response.json();
 
       if (response.ok && data.success) {
+        if (editingProfileId !== null && String(editingProfileId) === String(id)) {
+          exitEditMode({ resetForm: true });
+        }
         await refreshGallery();
+      }
+      return;
+    }
+
+    const editBtn = event.target.closest('[data-edit-id]');
+    if (editBtn) {
+      const id = editBtn.getAttribute('data-edit-id');
+      if (!id) return;
+      const item = await resolveProfileRecord(id);
+      if (item) {
+        enterEditMode(item);
       }
       return;
     }

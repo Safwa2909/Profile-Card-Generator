@@ -75,7 +75,10 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true,
 
   const actionLinks = !isPreview && profile.id && showActions
     ? `<div class="card-footer-actions">
-        <button type="button" class="card-preview-btn load-preview-btn" data-select-id="${escapeHtml(profile.id)}">Load Preview</button>
+        <div class="card-footer-left">
+          <button type="button" class="card-preview-btn load-preview-btn" data-select-id="${escapeHtml(profile.id)}">Load Preview</button>
+          <button type="button" class="card-edit-btn edit-profile-btn" data-edit-id="${escapeHtml(profile.id)}">Edit</button>
+        </div>
         <div class="card-footer-right">
           <a class="card-link-btn" href="/profiles/${escapeHtml(profile.id)}">Open &rarr;</a>
           <button type="button" class="card-delete-btn" data-delete-id="${escapeHtml(profile.id)}">Delete</button>
@@ -312,6 +315,14 @@ function renderHomePage({
         <div class="panel-heading">
           <h2>Profile Details</h2>
           <p>Inputs are cleaned, formatted, and rendered server-side.</p>
+        </div>
+
+        <div id="editModeBanner" class="edit-mode-banner" hidden>
+          <div class="edit-mode-copy">
+            <span class="edit-mode-dot" aria-hidden="true"></span>
+            <span id="editModeLabel">Editing Profile</span>
+          </div>
+          <button type="button" id="cancelEditBtn" class="btn-ghost">Cancel Edit</button>
         </div>
 
         <div id="formFeedback">

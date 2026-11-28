@@ -58,9 +58,59 @@ function createApp({ dbPath } = {}) {
     );
   });
 
+  function handleCreateProfile(req, res) {
+    const result = processProfileInput(req.body);
+    if (!result.valid) {
+      return res.status(400).json({
+        success: false,
+        errors: result.errors
+      });
+    }
+
+    const saved = db.createProfile(result.data);
+    const cardHtml = renderProfileCardHtml(saved, { isPreview: false, showActions: false });
+
+    return res.status(201).json({
+      success: true,
+      profile: saved,
+      cardHtml,
+      avatarSvg: saved.avatarSvg
+    });
+  }
+
+  function handleUpdateProfile(req, res) {
+    const existing = db.getProfileById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: 'Profile not found.'
+      });
+    }
+
+    const result = processProfileInput(req.body);
+    if (!result.valid) {
+      return res.status(400).json({
+        success: false,
+        errors: result.errors
+      });
+    }
+
+    const updated = db.updateProfile(existing.id, result.data);
+    const cardHtml = renderProfileCardHtml(updated, { isPreview: false, showActions: false });
+
+    return res.json({
+      success: true,
+      profile: updated,
+      cardHtml,
+      avatarSvg: updated.avatarSvg
+    });
+  }
+
   app.get('/profiles', (req, res) => {
     res.json({ success: true, profiles: buildSerializedProfiles() });
   });
+
+  app.post('/profiles', handleCreateProfile);
 
   app.get('/profiles/:id', (req, res) => {
     const profile = db.getProfileById(req.params.id);
@@ -69,6 +119,8 @@ function createApp({ dbPath } = {}) {
     }
     return res.send(renderProfileDetailPage(profile));
   });
+
+  app.put('/profiles/:id', handleUpdateProfile);
 
   app.delete('/profiles/:id', (req, res) => {
     const deleted = db.deleteProfile(req.params.id);
@@ -130,24 +182,9 @@ function createApp({ dbPath } = {}) {
     });
   });
 
-  app.post('/api/profiles', (req, res) => {
-    const result = processProfileInput(req.body);
-    if (!result.valid) {
-      return res.status(400).json({
-        success: false,
-        errors: result.errors
-      });
-    }
+  app.post('/api/profiles', handleCreateProfile);
 
-    const saved = db.createProfile(result.data);
-    const cardHtml = renderProfileCardHtml(saved, { isPreview: false, showActions: false });
-
-    return res.status(201).json({
-      success: true,
-      profile: saved,
-      cardHtml
-    });
-  });
+  app.put('/api/profiles/:id', handleUpdateProfile);
 
   app.delete('/api/profiles/:id', (req, res) => {
     const deleted = db.deleteProfile(req.params.id);
