@@ -234,6 +234,9 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.ok(data.cardHtml.includes('Alan Turing'));
     assert.ok(data.cardHtml.includes('data-preset="terminal"'));
     assert.ok(data.cardHtml.includes('Available for Hire'));
+    assert.ok(!data.cardHtml.includes('card-meta-stats'));
+    assert.ok(!data.cardHtml.includes('WORDS'));
+    assert.ok(!data.cardHtml.includes('CARD #'));
     assert.equal(appBundle.db.listProfiles().length, 0);
   });
 
@@ -260,6 +263,8 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.ok(html.includes('Katherine Johnson'));
     assert.ok(html.includes('data-preset="compact"'));
     assert.ok(html.includes('Building'));
+    assert.ok(!html.includes('CARD #'));
+    assert.ok(!html.includes('card-meta-stats'));
 
     const listRes = await fetch(`${baseUrl}/profiles`);
     assert.equal(listRes.status, 200);
@@ -267,11 +272,15 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.equal(listData.success, true);
     assert.equal(listData.profiles.length, 1);
     assert.equal(listData.profiles[0].avatarStyle, 'geometric');
+    assert.ok(!listData.profiles[0].cardHtml.includes('CARD #'));
+    assert.ok(!listData.profiles[0].cardHtml.includes('card-meta-stats'));
 
     const detailRes = await fetch(`${baseUrl}/profiles/1`);
     assert.equal(detailRes.status, 200);
     const detailHtml = await detailRes.text();
     assert.ok(detailHtml.includes('Katherine Johnson'));
+    assert.ok(!detailHtml.includes('CARD #'));
+    assert.ok(!detailHtml.includes('card-meta-stats'));
 
     const delRes = await fetch(`${baseUrl}/profiles/1`, { method: 'DELETE' });
     assert.equal(delRes.status, 200);

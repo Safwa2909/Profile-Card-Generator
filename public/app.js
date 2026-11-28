@@ -261,7 +261,7 @@ if (form) {
       activeAvatarHandle = data.profile.handle || '@user-profile';
       shareCardLink.href = `/profiles/${data.profile.id}`;
       shareCardLink.hidden = false;
-      showFeedback('success', `Saved card #${data.profile.id} (${data.profile.name}) to your studio archive.`);
+      showFeedback('success', `Saved profile card for ${data.profile.name} to your studio archive.`);
 
       await refreshGallery();
     } catch {
@@ -388,7 +388,6 @@ async function exportActiveCardPng() {
   const role = card.querySelector('.card-role')?.textContent?.trim() || '';
   const statusText = card.querySelector('.status-pill')?.textContent?.trim() || '';
   const bioText = card.querySelector('.card-bio')?.innerText?.trim() || '';
-  const metaText = card.querySelector('.card-meta-stats')?.textContent?.replace(/\s+/g, ' ').trim() || '';
   const skills = Array.from(card.querySelectorAll('.skill-pill')).map((el) => el.textContent.trim());
   const socials = Array.from(card.querySelectorAll('.social-pill')).map((el) => el.textContent.replace(/\s+/g, ' ').trim());
 
@@ -402,7 +401,7 @@ async function exportActiveCardPng() {
 
   const skillRows = Math.max(1, Math.ceil(skills.length / 3));
   const socialRows = Math.max(1, Math.ceil(socials.length / 2));
-  const height = 270 + bioLines.length * 22 + (statusText ? 34 : 0) + (role ? 22 : 0) + skillRows * 34 + socialRows * 36 + 50;
+  const height = 250 + bioLines.length * 22 + (statusText ? 34 : 0) + (role ? 22 : 0) + skillRows * 34 + socialRows * 36 + 50;
 
   const scale = 2;
   const canvas = document.createElement('canvas');
@@ -486,12 +485,7 @@ async function exportActiveCardPng() {
     y += 21;
   }
 
-  y += 6;
-  ctx.fillStyle = textSecondary;
-  ctx.font = '500 11px "JetBrains Mono", monospace';
-  ctx.fillText(metaText, width / 2, y);
-
-  y += 22;
+  y += 12;
   ctx.strokeStyle = borderColor;
   ctx.lineWidth = 1;
   ctx.beginPath();

@@ -625,27 +625,13 @@ html[data-ui-mode="light"] .status-dot {
 }
 
 .card-bio {
-  padding: 14px 22px 12px;
+  padding: 14px 22px 16px;
   text-align: center;
   font-size: 13.5px;
   line-height: 1.62;
   color: var(--text-primary);
   opacity: 0.92;
   word-break: break-word;
-}
-
-.card-meta-stats {
-  font-family: var(--font-mono);
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-secondary);
-  padding-bottom: 14px;
-}
-
-.meta-sep {
-  opacity: 0.45;
 }
 
 .card-section {
@@ -812,13 +798,8 @@ html[data-ui-mode="light"] .status-dot {
 
 .profile-card[data-preset="compact"] .card-bio {
   text-align: left;
-  padding: 10px 20px;
+  padding: 10px 20px 14px;
   font-size: 13px;
-}
-
-.profile-card[data-preset="compact"] .card-meta-stats {
-  justify-content: flex-start;
-  padding: 0 20px 12px;
 }
 
 .card-footer-actions {

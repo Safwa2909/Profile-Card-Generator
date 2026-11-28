@@ -69,10 +69,6 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true,
         .join('')}</div>`
     : `<p class="empty-muted">No social links added yet</p>`;
 
-  const statusBadge = isPreview
-    ? `<span class="card-badge preview-badge">LIVE PREVIEW</span>`
-    : `<span class="card-badge saved-badge">CARD #${escapeHtml(profile.id)}</span>`;
-
   const statusPillHtml = status
     ? `<div class="card-status-wrap"><span class="status-pill"><span class="status-dot"></span>${escapeHtml(status)}</span></div>`
     : '';
@@ -111,16 +107,13 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true,
     ? `<div class="card-terminal-bar">
         <div class="terminal-dots" aria-hidden="true"><span></span><span></span><span></span></div>
         <span class="terminal-title">~/profiles/${escapeHtml((profile.handle || '@user').replace(/^@/, ''))}</span>
-        ${statusBadge}
       </div>`
     : cardPreset === 'compact'
       ? `<div class="card-compact-strip">
           <span class="card-theme-tag">${escapeHtml(palette.label.toUpperCase())} &bull; ${escapeHtml(AVATAR_STYLES[avatarStyle].label.toUpperCase())}</span>
-          ${statusBadge}
         </div>`
       : `<div class="card-banner">
           <span class="card-theme-tag">${escapeHtml(palette.label.toUpperCase())} &bull; ${escapeHtml(AVATAR_STYLES[avatarStyle].label.toUpperCase())}</span>
-          ${statusBadge}
         </div>`;
 
   const skillsHeading = cardPreset === 'terminal' ? '$ skills --list' : 'Skills';
@@ -153,13 +146,6 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true,
   ${headerHtml}
   ${identitySection}
   <p class="card-bio">${bioHtml}</p>
-  <div class="card-meta-stats">
-    <span>${escapeHtml(profile.bioWordCount ?? 0)} WORDS</span>
-    <span class="meta-sep">/</span>
-    <span>${escapeHtml((profile.skills || []).length)} SKILLS</span>
-    <span class="meta-sep">/</span>
-    <span>${escapeHtml((profile.socialLinks || []).length)} LINKS</span>
-  </div>
   <div class="card-section">
     <h3>${escapeHtml(skillsHeading)}</h3>
     ${skillsHtml}
@@ -493,7 +479,6 @@ function renderProfileDetailPage(profile) {
       <a href="/" class="btn-ghost">&larr; Back to Studio</a>
       <div class="header-controls">
         ${renderUiModeToggle()}
-        <span class="db-pill">CARD #${escapeHtml(profile.id)}</span>
       </div>
     </div>
     <div class="detail-card-wrap">

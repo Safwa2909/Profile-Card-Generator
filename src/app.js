@@ -53,7 +53,7 @@ function createApp({ dbPath } = {}) {
         currentCardHtml: cardHtml,
         currentProfile: saved,
         formValues: req.body,
-        notice: `Profile card #${saved.id} (${saved.name}) generated and saved to archive!`
+        notice: `Profile card for ${saved.name} generated and saved to archive!`
       })
     );
   });
