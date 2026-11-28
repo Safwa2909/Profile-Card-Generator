@@ -274,8 +274,18 @@ describe('SQLite persistence, auto-migration, and Express routes', () => {
     assert.equal(listData.success, true);
     assert.equal(listData.profiles.length, 1);
     assert.equal(listData.profiles[0].avatarStyle, 'geometric');
+    assert.ok(listData.profiles[0].cardHtml.includes('load-preview-btn'));
+    assert.ok(listData.profiles[0].previewHtml.includes('Katherine Johnson'));
+    assert.ok(listData.profiles[0].avatarSvg.includes('<svg'));
     assert.ok(!listData.profiles[0].cardHtml.includes('CARD #'));
     assert.ok(!listData.profiles[0].cardHtml.includes('card-meta-stats'));
+
+    const singleApiRes = await fetch(`${baseUrl}/api/profiles/1`);
+    assert.equal(singleApiRes.status, 200);
+    const singleApiData = await singleApiRes.json();
+    assert.equal(singleApiData.success, true);
+    assert.ok(singleApiData.cardHtml.includes('Katherine Johnson'));
+    assert.ok(!singleApiData.cardHtml.includes('load-preview-btn'));
 
     const detailRes = await fetch(`${baseUrl}/profiles/1`);
     assert.equal(detailRes.status, 200);

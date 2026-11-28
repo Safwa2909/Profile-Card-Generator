@@ -75,7 +75,7 @@ function renderProfileCardHtml(profile, { isPreview = false, showActions = true,
 
   const actionLinks = !isPreview && profile.id && showActions
     ? `<div class="card-footer-actions">
-        <button type="button" class="card-preview-btn" data-select-id="${escapeHtml(profile.id)}">Load Preview</button>
+        <button type="button" class="card-preview-btn load-preview-btn" data-select-id="${escapeHtml(profile.id)}">Load Preview</button>
         <div class="card-footer-right">
           <a class="card-link-btn" href="/profiles/${escapeHtml(profile.id)}">Open &rarr;</a>
           <button type="button" class="card-delete-btn" data-delete-id="${escapeHtml(profile.id)}">Delete</button>

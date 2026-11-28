@@ -94,6 +94,21 @@ function createApp({ dbPath } = {}) {
     res.json({ success: true, profiles: buildSerializedProfiles() });
   });
 
+  app.get('/api/profiles/:id', (req, res) => {
+    const profile = db.getProfileById(req.params.id);
+    if (!profile) {
+      return res.status(404).json({
+        success: false,
+        message: 'Profile not found.'
+      });
+    }
+    return res.json({
+      success: true,
+      profile,
+      cardHtml: renderProfileCardHtml(profile, { isPreview: false, showActions: false })
+    });
+  });
+
   app.post('/api/preview', (req, res) => {
     const result = processProfileInput(req.body);
     if (!result.valid) {

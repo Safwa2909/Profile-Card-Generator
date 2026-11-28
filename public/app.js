@@ -561,21 +561,35 @@ if (gallerySearchInput) {
 }
 
 async function loadSavedProfileIntoPreview(id) {
-  if (!savedProfilesMap.has(String(id))) {
+  let item = savedProfilesMap.get(String(id));
+  if (!item) {
     await refreshGallery();
+    item = savedProfilesMap.get(String(id));
   }
-  const item = savedProfilesMap.get(String(id));
-  if (!item) return;
 
-  previewContainer.innerHTML = item.previewHtml || item.cardHtml;
+  let previewHtml = item ? (item.previewHtml || item.cardHtml) : '';
+
+  if (!item || !previewHtml) {
+    const res = await fetch(`/api/profiles/${encodeURIComponent(id)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data.success || !data.profile) return;
+    item = data.profile;
+    previewHtml = data.cardHtml;
+  }
+
+  previewContainer.innerHTML = previewHtml;
+  previewContainer.setAttribute('data-avatar-handle', item.handle || '@user-profile');
   activeAvatarSvg = item.avatarSvg || '';
   activeAvatarHandle = item.handle || '@user-profile';
+  captureActiveSvgFromPreview();
+
   if (shareCardLink) {
     shareCardLink.href = `/profiles/${item.id}`;
     shareCardLink.hidden = false;
   }
-  const previewPanel = previewContainer.closest('.preview-panel') || previewContainer;
-  previewPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 if (savedGallery) {
